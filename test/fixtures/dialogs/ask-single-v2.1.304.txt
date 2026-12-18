@@ -1,0 +1,17 @@
+Claude Code v2.1.304
+────────────────────────────────────────────────────────────────
+ ☐ Test Fruit
+
+Which fruit should the test pick?
+
+❯ 1. Mango
+     Tropical stone fruit
+  2. Dates
+     Sweet dried fruit
+  3. Figs
+     Mediterranean fig fruit
+  4. Type something.
+────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel

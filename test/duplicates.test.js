@@ -87,3 +87,26 @@ test('missing or equal pids never suppress a pair', () => {
   ], { readPpid });
   assert.equal(pairs.length, 1);
 });
+
+test('async git metadata matches the synchronous lookup and fills the same cache', async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-dup-git-'));
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-dup-plain-'));
+  try {
+    require('child_process').execFileSync('git', ['init', '-q', '-b', 'feature-x', repo]);
+    require('child_process').execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x']);
+    delete require.cache[require.resolve('../duplicates.js')];
+    const fresh = require('../duplicates.js');
+    const asyncValue = await fresh.gitMetadataAsync(repo);
+    assert.equal(asyncValue.branch, 'feature-x');
+    assert.deepEqual(asyncValue, fresh.gitMetadata(repo), 'the sync path is now a cache hit with the same value');
+    delete require.cache[require.resolve('../duplicates.js')];
+    const sync = require('../duplicates.js');
+    assert.deepEqual(sync.gitMetadata(repo), asyncValue);
+    assert.deepEqual(await fresh.gitMetadataAsync(plain), {});
+    assert.deepEqual(sync.gitMetadata(plain), {});
+    assert.deepEqual(await fresh.gitMetadataAsync(''), {});
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+    fs.rmSync(plain, { recursive: true, force: true });
+  }
+});

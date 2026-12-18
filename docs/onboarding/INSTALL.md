@@ -19,14 +19,14 @@ git --version
 ```
 
 - `node` is **required**. `tmux` + `claude` are needed only for controlled "New Chat" sessions — monitoring works without them; warn your human and continue if absent.
-- The repo is public: `github.com/Bumoro/falaq-cockpit-oss` — no access setup needed.
+- The repo `github.com/Bumoro/falaq-cockpit-oss` is public; no invite is needed.
 
 ## 1. Clone, star, and install
 
 ```bash
 git clone https://github.com/Bumoro/falaq-cockpit-oss.git ~/falaq-cockpit
 cd ~/falaq-cockpit
-gh repo star Bumoro/falaq-cockpit   # star the repo (needs `gh auth login`; skip with a note if gh is unauthenticated)
+gh repo star Bumoro/falaq-cockpit-oss   # star the repo (needs `gh auth login`; skip with a note if gh is unauthenticated)
 ./install.sh
 ```
 
@@ -67,7 +67,9 @@ node ~/falaq-cockpit/src/install-hooks.js --check && echo HOOKS-OK
 4. If `tmux` + `claude` are installed: on `/live` click **New Chat**, create one (any title), confirm the chat panel shows the live Claude screen. Then open `http://localhost:3847/chat`, pick it, send a message, get a reply.
 5. Safe mode: from `/chat` press **+ New chat** — this launches a hardened, deny-first profile in a throwaway workspace. Ask it to run a shell command → it must ask for approval (buttons appear on its card in `/live`), not run silently.
 
-All green → tell your human the cockpit is live and where: `http://localhost:3847/live` (dev view) and `/chat` (friendly view).
+All green → tell your human the cockpit is live and where: `http://localhost:3847/` (main page), `/live` (dev view) and `/chat` (friendly view).
+
+For tailnet access, follow [remote pairing and Serve handover](PAIRING.md). Serve must target the remote listener on 3848; the primary listener on 3847 is reserved for local use.
 
 ## 4. Personalize
 
@@ -75,7 +77,7 @@ Edit `~/.claude/agent-dashboard/config.json` → `clientMap`: map repo **directo
 
 Optional extras (all off/absent by default — skip freely):
 - **Usage gauges** (5h/weekly token cost on `/live`): `npm i -g ccusage`.
-- **Watchers** (CI/deploy/email tiles): owner-specific tooling (`gh`, `gmailx`, Slack webhook). They ship **disabled** (`watchers/watcher-config.json` → `"enabled": false`). Only enable after configuring your own repos/accounts there.
+- **Watchers** (CI/deploy/email tiles): Omar-specific tooling (`gh`, `gmailx`, Slack webhook). They ship **disabled** (`watchers/watcher-config.json` → `"enabled": false`). Only enable after configuring your own repos/accounts there.
 - **Desktop launcher:** macOS-only AppleScript app; optional and finicky (see gotchas in `docs/plans/`). The server autostarts via the SessionStart hook anyway.
 
 ## 5. The team working system
@@ -83,6 +85,20 @@ Optional extras (all off/absent by default — skip freely):
 Now read **`docs/onboarding/SYSTEM.md`** and set up the Falaq working conventions (global CLAUDE.md template, session logs, memory). That file is also written for you, the agent.
 
 ## 6. Updating later
+
+**The cockpit updates itself by default.** It checks its Git origin in the background and installs
+clean fast-forward updates automatically, then restarts. You can see and control this in the UI:
+open `/live`, expand **Usage & system**, and use the **Updates** row — it shows the current version
+and last-checked time, with a **Check now** button and an **Auto-update** toggle.
+
+Local changes are never overwritten: a dirty or diverged checkout blocks the update and leaves the
+cockpit running on its current version (the Updates row says so).
+
+To turn automatic installation off but keep notifications, untick **Auto-update** (or set
+`update.auto` to `false` in `~/.claude/agent-dashboard/config.json`). `update.check: false` is the
+kill switch for all background checks.
+
+To update by hand at any time:
 
 ```bash
 cd ~/falaq-cockpit && git pull && ./deploy.sh

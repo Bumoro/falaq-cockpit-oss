@@ -333,3 +333,95 @@ test('weeklyProjection reports limit reached once tokens meet or exceed the cap'
     assert.equal(got.exhaustionDay, 'limit reached');
   }
 });
+
+function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return false; } }
+async function waitDead(pid, ms) {
+  const end = Date.now() + ms;
+  while (alive(pid) && Date.now() < end) await new Promise(r => setTimeout(r, 50));
+  return !alive(pid);
+}
+
+test('ccusage timeout kills the whole process group, not just the direct child', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-pgkill-'));
+  const pidFile = path.join(dir, 'child.pid');
+  const stub = path.join(dir, 'hang.sh');
+  // Stub forks a grandchild `sleep 30` (like npx -> ccusage) and itself sleeps.
+  fs.writeFileSync(stub, `#!/bin/bash\nsleep 30 &\necho $! >> "${pidFile}"\nsleep 30\n`);
+  fs.chmodSync(stub, 0o755);
+  process.env.COCKPIT_DIR = dir; process.env.CK_CCUSAGE_CMD = stub;
+  process.env.CK_PLAN_USAGE_FILE = path.join(dir, 'missing-plan.json');
+  process.env.CK_CCUSAGE_TIMEOUT_MS = '1500'; // long enough for the stub to record its grandchild pid even under load
+  delete require.cache[require.resolve('../usage.js')];
+  const usage = require('../usage.js');
+  try {
+    const res = await new Promise(resolve => usage.refresh(resolve));
+    assert.equal(res.block, null);
+    assert.equal(res.week, null);
+    const pids = fs.readFileSync(pidFile, 'utf8').split('\n').filter(Boolean).map(Number);
+    assert.ok(pids.length >= 1, 'stub spawned grandchildren');
+    for (const pid of pids) assert.ok(await waitDead(pid, 3000), `grandchild ${pid} must be killed with the group`);
+  } finally {
+    delete process.env.CK_CCUSAGE_TIMEOUT_MS;
+    try { for (const pid of fs.readFileSync(pidFile, 'utf8').split('\n').filter(Boolean)) process.kill(Number(pid), 'SIGKILL'); } catch (e) {}
+  }
+});
+
+test('refreshPreserving does not start a second ccusage batch while one is in flight', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-inflight-'));
+  const log = path.join(dir, 'calls.log');
+  const stub = path.join(dir, 'slow.sh');
+  fs.writeFileSync(stub, `#!/bin/bash\necho x >> "${log}"\nsleep 0.5\necho '{}'\n`);
+  fs.chmodSync(stub, 0o755);
+  process.env.COCKPIT_DIR = dir; process.env.CK_CCUSAGE_CMD = stub;
+  process.env.CK_PLAN_USAGE_FILE = path.join(dir, 'missing-plan.json');
+  delete require.cache[require.resolve('../usage.js')];
+  const usage = require('../usage.js');
+  const first = new Promise(resolve => usage.refreshPreserving(resolve));
+  const second = new Promise(resolve => usage.refreshPreserving(resolve)); // joins the in-flight run
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a, b, 'waiter gets the same result object');
+  assert.equal(fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length, 3, 'one batch = 3 ccusage calls, not 6');
+  await new Promise(resolve => usage.refreshPreserving(resolve)); // guard released: a new batch can run
+  assert.equal(fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length, 6);
+});
+
+test('a malformed ccusage payload still completes the refresh and releases the in-flight guard', async () => {
+  // {"blocks":{}} makes the blocks handler throw (.find on an object). Before the fix that throw was
+  // swallowed by runJson's catch → done() never ran → refreshPreserving stayed "in flight" forever.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-malformed-'));
+  const log = path.join(dir, 'calls.log');
+  const stub = path.join(dir, 'bad.sh');
+  fs.writeFileSync(stub, `#!/bin/bash\necho x >> "${log}"\necho '{"blocks":{},"weekly":{}}'\n`);
+  fs.chmodSync(stub, 0o755);
+  process.env.COCKPIT_DIR = dir; process.env.CK_CCUSAGE_CMD = stub;
+  process.env.CK_PLAN_USAGE_FILE = path.join(dir, 'missing-plan.json');
+  delete require.cache[require.resolve('../usage.js')];
+  const usage = require('../usage.js');
+  const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('refresh never completed')), ms))]);
+  const res = await within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000);
+  assert.equal(res.block, null);
+  await within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000); // guard released
+  assert.equal(fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length, 6, 'second refresh ran a new batch');
+});
+
+test('a malformed CACHED block cannot wedge the guard when the next refresh has to preserve it', async () => {
+  // Refresh 1 caches blocks:[{isActive,modelBreakdowns:[null]}]; refresh 2 gets no data, so preserve() derives
+  // usage from that cached block and throws. The guard must still release and every waiter must complete.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-badcache-'));
+  const log = path.join(dir, 'calls.log');
+  const stub = path.join(dir, 'flip.sh');
+  fs.writeFileSync(stub, `#!/bin/bash\necho x >> "${log}"\nif [ -f "${dir}/fail" ]; then exit 1; fi\necho '{"blocks":[{"isActive":true,"modelBreakdowns":[null]}]}'\n`);
+  fs.chmodSync(stub, 0o755);
+  process.env.COCKPIT_DIR = dir; process.env.CK_CCUSAGE_CMD = stub;
+  process.env.CK_PLAN_USAGE_FILE = path.join(dir, 'missing-plan.json');
+  delete require.cache[require.resolve('../usage.js')];
+  const usage = require('../usage.js');
+  const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('refresh never completed')), ms))]);
+  await within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000);
+  fs.writeFileSync(path.join(dir, 'fail'), '1');
+  const second = within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000);
+  const waiter = within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000);
+  await Promise.all([second, waiter]);
+  await within(new Promise(resolve => usage.refreshPreserving(resolve)), 5000); // guard released again
+  assert.equal(fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length, 9);
+});

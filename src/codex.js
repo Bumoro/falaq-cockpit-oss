@@ -6,7 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-function sessionsRoot() { return process.env.CK_CODEX_DIR || path.join(os.homedir(), '.codex', 'sessions'); }
+function sessionsRoot() {
+  const base = process.env.CK_CODEX_DIR;
+  // Same Codex home the launch passes to the pane (chats.js codexHome).
+  if (!base) return path.join(path.resolve(process.env.CODEX_HOME || path.join(os.homedir(), '.codex')), 'sessions');
+  // Existing integrations passed the sessions tree directly.
+  return fs.existsSync(path.join(base, 'sessions')) ? path.join(base, 'sessions') : base;
+}
 function stateDir() { return process.env.COCKPIT_DIR || __dirname; }
 
 function clientMap() {
@@ -44,7 +50,17 @@ function readMeta(file) {
     const pick = (k) => (firstLine.match(new RegExp('"' + k + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')) || [])[1];
     const id = pick('id'), cwd = pick('cwd'), originator = pick('originator');
     if (!id && !cwd) return null;
-    return { id, cwd, originator };
+    // Source precedes the large base instructions too. Preserve it in the truncated
+    // fast path so spawned threads cannot masquerade as their parent's root rollout.
+    let source, sourceKnown = false;
+    const instructions = /,\s*"base_instructions"\s*:/.exec(firstLine);
+    if (instructions) {
+      try {
+        const header = JSON.parse(firstLine.slice(0, instructions.index) + '}}').payload;
+        source = header.source; sourceKnown = Object.hasOwn(header, 'source');
+      } catch (e) {}
+    }
+    return { id, cwd, originator, source, sourceKnown };
   } catch (e) {}
   finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (e) {} } }
   return null;
@@ -91,16 +107,58 @@ function cumulativeTokenEvent(line) {
   return { at, total };
 }
 
-function rolloutTokensInWindow(file, startMs, endMs) {
-  let raw;
-  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+// Rollouts are append-only and can be many MB: cache each file's readings and parse only appended
+// bytes; a shrink or new inode starts over.
+// shortcut: a same-inode rewrite that ends up larger is not detected; fine while rollouts stay append-only.
+const odometers = new Map();
+function odometerState(file, st) {
+  let state = odometers.get(file);
+  if (!state || state.ino !== st.ino || st.size < state.offset) state = { ino: st.ino, offset: 0, pending: Buffer.alloc(0), events: [] };
+  odometers.delete(file);
+  odometers.set(file, state);
+  if (odometers.size > 2048) odometers.delete(odometers.keys().next().value);
+  return state;
+}
+function ingest(state, chunk) {
+  const data = state.pending.length ? Buffer.concat([state.pending, chunk]) : chunk;
+  const cut = data.lastIndexOf(10);
+  for (const line of data.subarray(0, cut + 1).toString('utf8').split('\n')) {
+    if (!line.includes('token_count')) continue;
+    const event = cumulativeTokenEvent(line);
+    if (event) state.events.push(event);
+  }
+  state.pending = Buffer.from(data.subarray(cut + 1));
+  state.offset += chunk.length;
+}
+// A final line without a trailing newline still counts.
+function odometerEvents(state) {
+  const last = state.pending.length && state.pending.includes('token_count') ? cumulativeTokenEvent(state.pending.toString('utf8')) : null;
+  return last ? state.events.concat(last) : state.events;
+}
+// Read 1 MB per event-loop turn so a large backlog never blocks the server.
+async function readOdometer(file) {
+  let handle;
+  try {
+    handle = await fs.promises.open(file, 'r');
+    const st = await handle.stat(), state = odometerState(file, st);
+    while (st.size > state.offset) {
+      const at = state.offset, chunk = Buffer.alloc(Math.min(1024 * 1024, st.size - at));
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, at);
+      if (!bytesRead) break;
+      // Another reader advanced this file while we waited; read on from where it stopped.
+      if (state.offset === at) ingest(state, chunk.subarray(0, bytesRead));
+    }
+    return odometerEvents(state);
+  } catch (e) { return null; } finally { if (handle) await handle.close().catch(() => {}); }
+}
+
+function windowTokens(events, startMs, endMs) {
+  if (!events) return null;
   let before = 0, beforeAt = -Infinity;
   let throughEnd = null, throughEndAt = -Infinity;
   let sawInWindow = false;
-  for (const line of raw.split('\n')) {
-    if (!line) continue;
-    const event = cumulativeTokenEvent(line);
-    if (!event || event.at > endMs) continue;
+  for (const event of events) {
+    if (event.at > endMs) continue;
     // >= makes the later record win if two telemetry events share a timestamp.
     if (event.at >= throughEndAt) {
       throughEnd = event.total;
@@ -130,7 +188,7 @@ function dateDirParts(ms, utc) {
 // Sum Codex's lifetime rollout odometers over one bounded interval. Session directories are named
 // in local time, but include UTC date candidates too: this keeps fixtures and installations whose
 // directory convention differs around midnight safe without walking the whole sessions tree.
-function blockUsage(startTime, endTime, opts) {
+async function blockUsage(startTime, endTime, opts) {
   const startMs = typeof startTime === 'number' ? startTime : Date.parse(startTime);
   const endMs = typeof endTime === 'number' ? endTime : Date.parse(endTime);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
@@ -147,7 +205,7 @@ function blockUsage(startTime, endTime, opts) {
     try { files = fs.readdirSync(dir); } catch (e) { continue; }
     for (const name of files) {
       if (!/^rollout-.*\.jsonl$/.test(name)) continue;
-      const tokens = rolloutTokensInWindow(path.join(dir, name), startMs, endMs);
+      const tokens = windowTokens(await readOdometer(path.join(dir, name)), startMs, endMs);
       if (tokens === null) continue;
       telemetryCount++;
       totalTokens += tokens;
@@ -189,6 +247,19 @@ function readInsights(file, cwd) {
   }
   return { prompts, touchedFiles: [...touched].slice(-100) };
 }
+// The correlation scan and /api/workers re-read every recent rollout every 2 s: headers are tens of
+// KB, and insights and context read the whole file. Re-read one only when its size or mtime moves.
+// Cached values are shared; callers must not mutate them.
+const rolloutCache = new Map();
+function cachedRead(kind, file, st, read) {
+  const key = kind + '\0' + file, hit = rolloutCache.get(key);
+  const fresh = hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs;
+  const value = fresh ? hit.value : read();
+  rolloutCache.delete(key);
+  rolloutCache.set(key, fresh ? hit : { size: st.size, mtimeMs: st.mtimeMs, value });
+  if (rolloutCache.size > 4096) rolloutCache.delete(rolloutCache.keys().next().value);
+  return value;
+}
 let _cache = null, _cacheAt = 0;
 function activeTasks(opts) {
   // The server polls /api/workers every ~2s (× open tabs); cache the no-arg result briefly so a
@@ -208,12 +279,13 @@ function activeTasks(opts) {
           for (const f of files) {
             if (!f.endsWith('.jsonl')) continue;
             const fp = path.join(dd, f);
-            let mt; try { mt = fs.statSync(fp).mtimeMs; } catch (e) { continue; }
+            let st; try { st = fs.statSync(fp); } catch (e) { continue; }
+            const mt = st.mtimeMs;
             if (now - mt > freshMs) continue;      // not fresh -> not an active task
-            const meta = readMeta(fp);
+            const meta = cachedRead('meta', fp, st, () => readMeta(fp));
             if (!meta) continue;
             const cwd = meta.cwd || '';
-            const insights = readInsights(fp, cwd);
+            const insights = opts?.lightweight ? { prompts: [], touchedFiles: [] } : cachedRead('insights\0' + cwd, fp, st, () => readInsights(fp, cwd));
             out.push({
               id: String(meta.id || f).slice(0, 40),
               cwd,
@@ -221,10 +293,12 @@ function activeTasks(opts) {
               originator: String(meta.originator || '').slice(0, 40),
               lastActivity: Math.round(mt),
               rolloutPath: fp,
+              isSubagent: !!meta.source?.subagent?.thread_spawn,
+              rootSourceKnown: meta.sourceKnown !== false,
               prompts: insights.prompts,
               lastPrompt: insights.prompts[insights.prompts.length - 1] || '',
               touchedFiles: insights.touchedFiles,
-              context: readContext(fp),
+              context: opts?.lightweight ? null : cachedRead('context', fp, st, () => readContext(fp)),
             });
           }
         }
@@ -233,4 +307,4 @@ function activeTasks(opts) {
   if (!opts) { _cache = out; _cacheAt = Date.now(); }
   return out;
 }
-module.exports = { activeTasks, readInsights, blockUsage, rolloutTokensInWindow };
+module.exports = { readMeta, activeTasks, readInsights, blockUsage };

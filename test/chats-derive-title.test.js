@@ -9,7 +9,7 @@ function setup(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const rec = path.join(dir, 'tmux-args.log');
   const recorder = path.join(dir, 'tmux');
-  fs.writeFileSync(recorder, `#!/bin/bash\nprintf '%s\\n' "$*" >> "${rec}"\ncase "$1" in\n  has-session) exit 1;;\n  capture-pane) echo "? for shortcuts";;\nesac\nexit 0\n`, { mode: 0o755 });
+  fs.writeFileSync(recorder, `#!/bin/bash\nprintf '%s\\n' "$*" >> "${rec}"\ncase "$1" in\n  has-session) exit 1;;\n  capture-pane) echo "────────\n❯ \n────────\n? for shortcuts";;\nesac\nexit 0\n`, { mode: 0o755 });
   process.env.COCKPIT_DIR = dir;
   process.env.CK_TMUX_BIN = recorder;
   delete process.env.CK_TEST_CMD;

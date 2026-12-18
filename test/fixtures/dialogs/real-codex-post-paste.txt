@@ -1,0 +1,60 @@
+[2m╭─────────────────────────────────────────────────╮[0m
+[2m│ [0m✨ Update available! [1m0.153.4 -> 0.160.1[0;2m         │[0m
+[2m│ [0mRun npm install -g @openai/codex to update.[2m     │[0m
+[2m│                                                 │[0m
+[2m│ [0mSee full release notes:[2m                         │[0m
+[2m│ [0m]8;;https://github.com/openai/codex/releases/latest\https://github.com/openai/codex/releases/latest]8;;\ │
+[2m╰─────────────────────────────────────────────────╯[0m
+
+[2m╭─────────────────────────────────────────────────╮[0m
+[2m│ >_ [0;1mOpenAI Codex[0;2m (v0.153.4)                      │[0m
+[2m│                                                 │[0m
+[2m│ model:     [0mgpt-6-astra[2m   [0m/model to change       │
+[2m│ directory: [0m/private/tmp/ck-pr10-codex/home/work[2m │[0m
+[2m╰─────────────────────────────────────────────────╯[0m
+
+  [1mTip:[0m [3mNew[0m Use [1m/fast[0m to enable our fastest inference with increased plan usage.
+
+[2m• [0mYou have 1 usage limit reset available. Run /usage to use one.
+
+
+[1m›[0m Reply only READY. Do not use tools.
+
+  gpt-6-astra default · /private/tmp/ck-pr10-codex/home/work
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

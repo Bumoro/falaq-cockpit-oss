@@ -1,11 +1,13 @@
+const { stopServer } = require('./_server-helper');
 // server-models.test.js — GET /api/models serves the sanitized registry (no secret fields), ?refresh=1
-// is non-blocking, and /api/new-chat-defaults swaps a retired saved model for the provider default.
+// is non-blocking, and /api/new-chat-defaults never pins a Codex model.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3951;
@@ -37,7 +39,7 @@ test('GET /api/models: all four providers, sanitized, no secret fields; retired 
     stdio: 'ignore',
   });
   try {
-    await new Promise(r => setTimeout(r, 700));
+    await waitForServer(BASE, srv);
     const res = await fetch(`${BASE}/api/models`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /application\/json/);
@@ -56,7 +58,7 @@ test('GET /api/models: all four providers, sanitized, no secret fields; retired 
       assert.ok(!text.includes(secret), 'must not leak: ' + secret);
     }
     assert.ok(cat.claude.models.some(m => m.id === 'claude-opus-5-5'));
-    assert.equal(cat.claude.default, 'claude-opus-5-5');
+    assert.equal(cat.claude.default, 'opus');
     assert.deepEqual(cat.codex.models.map(m => m.id), ['gpt-6-astra']);
     assert.equal(cat.agy.models[0].id, 'antigravity');
 
@@ -67,19 +69,26 @@ test('GET /api/models: all four providers, sanitized, no secret fields; retired 
     assert.ok(Date.now() - t0 < 2000);
     assert.ok((await r2.json()).codex.models.length > 0);
 
-    // saved default model no longer offered → provider default (and a valid effort)
+    // saved Codex model is not served (the form opens on the catalog default); its effort is repaired
     const defaults = await (await fetch(`${BASE}/api/new-chat-defaults`)).json();
     assert.equal(defaults.provider, 'codex');
-    assert.equal(defaults.model, 'gpt-6-astra');
+    assert.equal(defaults.model, undefined);
     assert.ok(['low', 'high'].includes(defaults.effort));
+
+    // Ollama and Antigravity keep the remembered model; one that is no longer accepted → provider default
+    for (const [provider, model, want] of [['ollama', 'qwen:7b', 'qwen:7b'], ['ollama', '../x', cat.ollama.default],
+      ['agy', 'gemini-3.8-flash-low', 'gemini-3.8-flash-low'], ['agy', 'gemini-retired', 'antigravity']]) {
+      fs.writeFileSync(path.join(state, 'new-chat-defaults.json'), JSON.stringify({ provider, model, effort: 'medium' }));
+      assert.equal((await (await fetch(`${BASE}/api/new-chat-defaults`)).json()).model, want, provider + ' ' + model);
+    }
   } finally {
-    srv.kill();
+    await stopServer(srv);
     await new Promise(r => setTimeout(r, 100));
     fs.rmSync(state, { recursive: true, force: true });
   }
 });
 
-test('/api/new-chat-defaults repairs an invalid effort for a still-offered model; ?refresh=1 is throttled (codex spawned once)', async () => {
+test('/api/new-chat-defaults repairs an invalid effort; ?refresh=1 is throttled (codex spawned once)', async () => {
   const PORT2 = 3953;
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'ckmodels-srv2-'));
   const counter = path.join(state, 'codex-calls.log');
@@ -106,7 +115,7 @@ test('/api/new-chat-defaults repairs an invalid effort for a still-offered model
       try { await fetch(`http://localhost:${PORT2}/api/new-chat-defaults`); break; } catch (e) { await new Promise(r => setTimeout(r, 100)); }
     }
     const defaults = await (await fetch(`http://localhost:${PORT2}/api/new-chat-defaults`)).json();
-    assert.equal(defaults.model, 'gpt-6-astra', 'still-offered model kept');
+    assert.equal(defaults.model, undefined, 'the last-used Codex model is not served');
     assert.equal(defaults.effort, 'medium', 'invalid effort repaired to the model default');
 
     const calls = () => (fs.existsSync(counter) ? fs.readFileSync(counter, 'utf8').trim().split('\n').length : 0);
@@ -122,7 +131,7 @@ test('/api/new-chat-defaults repairs an invalid effort for a still-offered model
     await new Promise(r => setTimeout(r, 1000));
     assert.equal(calls(), 1, 'codex spawned once despite repeated ?refresh=1');
   } finally {
-    srv.kill();
+    await stopServer(srv);
     await new Promise(r => setTimeout(r, 100));
     fs.rmSync(state, { recursive: true, force: true });
   }

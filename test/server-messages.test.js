@@ -1,3 +1,4 @@
+const { stopServer } = require('./_server-helper');
 // server-messages.test.js — structured chat messages: token gate, whitelist, jail, and /chat.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -5,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3903;
@@ -28,7 +30,7 @@ test('messages route enforces token + whitelist and /chat serves the friendly vi
     stdio: 'ignore',
   });
   try {
-    await new Promise(r => setTimeout(r, 700));
+    await waitForServer(BASE, srv);
     const token = await (await fetch(`${BASE}/api/token`)).text();
     const H = { 'x-cockpit-token': token };
     const q = (p) => `${BASE}/api/chats/ck-x/messages?path=${encodeURIComponent(p)}`;
@@ -61,7 +63,7 @@ test('messages route enforces token + whitelist and /chat serves the friendly vi
     assert.equal(chat.status, 200);
     assert.match(await chat.text(), /id="composer"/);
   } finally {
-    srv.kill();
+    await stopServer(srv);
   }
 });
 
@@ -105,7 +107,7 @@ test('messages route maps a mediated Ollama history to the bubble-view turn shap
       { role: 'claude', ts: '2026-07-23T10:00:01.000Z', blocks: [{ type: 'text', text: 'hello back' }] },
     ]);
   } finally {
-    srv.kill();
+    await stopServer(srv);
     fs.rmSync(state, { recursive: true, force: true });
   }
 });

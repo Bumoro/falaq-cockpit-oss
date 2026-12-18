@@ -33,7 +33,7 @@ afterEach(() => {
   while (dirs.length) fs.rmSync(dirs.pop(), { recursive: true, force: true });
 });
 
-// The maintainer's live box runs on the DEFAULT threshold (enabled + autoRestart, no explicit thresholdPct), so
+// Omar's live box runs on the DEFAULT threshold (enabled + autoRestart, no explicit thresholdPct), so
 // prove the 0.50 default both APPLIES and FIRES through tick() — not just at the readConfig level.
 test('production default (threshold omitted) wraps an idle session once it crosses 50% context', () => {
   const { calls, deps } = setup({ autoWrap: { enabled: true, autoRestart: true } });
@@ -177,7 +177,7 @@ test('persistent state round-trips and vanished sessions are pruned', () => {
   assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(autowrap._stateFile(), 'utf8'))), ['s1']);
 });
 
-test('continuation falls back to the provider default when the saved model/effort is no longer valid', () => {
+test('continuation falls back to the same Claude family (or the provider default) when the saved model/effort is no longer valid', () => {
   const models = require('../models.js');
   models._setCatalogForTests({
     claude: { models: [{ id: 'sonnet', label: 'Sonnet', efforts: ['low', 'medium', 'high'] }, { id: 'opus', label: 'Opus', efforts: ['low', 'high'] }],
@@ -191,7 +191,16 @@ test('continuation falls back to the provider default when the saved model/effor
     // model still offered but the effort is not valid for it → default effort for that model
     assert.deepEqual(autowrap._continuationModel({ provider: 'codex', model: 'gpt-6-astra', effort: 'ultra' }), { model: 'gpt-6-astra', effort: 'medium' });
     assert.deepEqual(autowrap._continuationModel({ provider: 'codex', model: 'gpt-6-astra', effort: 'high' }), { model: 'gpt-6-astra', effort: 'high' });
-    // through tick(): a Claude chat on a retired model restarts on the provider default
+    assert.equal(models.defaultModel('claude'), 'opus');
+    assert.equal(autowrap._continuationModel({ model: 'claude-sonnet-4-6', effort: 'low' }).model, 'sonnet');
+    assert.equal(autowrap._continuationModel({ model: 'claude-opus-4-6', effort: 'low' }).model, 'opus');
+    // an alias the catalog does not offer is never returned: sonnet, then the provider default
+    assert.equal(autowrap._continuationModel({ model: 'claude-haiku-4-5', effort: 'low' }).model, 'sonnet');
+    const full = models.getCatalog().claude;
+    models._setCatalogForTests({ claude: { ...full, models: full.models.filter(m => m.id === 'opus') } });
+    assert.equal(autowrap._continuationModel({ model: 'claude-haiku-4-5', effort: 'low' }).model, 'opus');
+    models._setCatalogForTests({ claude: full });
+    // through tick(): a Claude chat on an unknown retired model restarts on sonnet
     const { calls, deps } = setup({ autoWrap: { enabled: true, thresholdPct: 0.85, autoRestart: true } });
     deps.listChats = () => [{ name: 'ck-work', title: 'Work', model: 'claude-retired-1', effort: 'max', cwd: os.homedir(), profile: 'dev' }];
     autowrap.tick([session()], deps, 1);
@@ -203,4 +212,137 @@ test('continuation falls back to the provider default when the saved model/effor
   } finally {
     models._setCatalogForTests(null);
   }
+});
+
+test('Hermes autoRestart uses policy handler once and persists refusal; UI keeps direct create', async () => {
+  const { deps, calls, dir } = setup({ autoWrap: { autoRestart: true } });
+  const parent = { ...deps.listChats()[0], createdBy: { scope: 'hermes', id: 'h' } };
+  deps.listChats = () => [parent]; deps.readTranscript = () => '<RESUME>continue</RESUME>';
+  autowrap.markWrapped('s1', 1);
+  let count = 0;
+  const restart = async (chat, opts) => {
+    count++; assert.deepEqual(opts.createdBy, parent.createdBy);
+    throw new Error('live chat cap reached');
+  };
+  autowrap.tick([session()], deps, 2, restart);
+  autowrap.tick([session()], deps, 3, restart);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(count, 1); assert.equal(calls.created.length, 0);
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'autowrap-state.json')));
+  assert.equal(state.s1.phase, 'restart-refused'); assert.match(state.s1.reason, /cap/);
+  autowrap.markWrapped('s1', 3);
+  autowrap.tick([session()], deps, 4, async () => ({ status: 'started' }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'autowrap-state.json'))).s1.phase, 'restarted');
+  assert.equal(calls.created.length, 0);
+  parent.createdBy = { scope: 'ui' };
+  autowrap.markWrapped('s1', 4); autowrap.tick([session()], deps, 5, restart);
+  assert.equal(calls.created.length, 1); assert.deepEqual(calls.created[0].createdBy, { scope: 'ui' });
+});
+
+test('manual wrap cannot duplicate an in-flight restart; delivery failure still records started', async () => {
+  const { deps, dir } = setup({ autoWrap: { autoRestart: true } });
+  deps.listChats = () => [{ name: 'ck-work', createdBy: { scope: 'hermes', id: 'h' } }];
+  deps.readTranscript = () => '<RESUME>continue</RESUME>';
+  autowrap.markWrapped('s1', 1);
+  let reject, count = 0;
+  const restart = () => { count++; return new Promise((_, fail) => { reject = fail; }); };
+  autowrap.tick([session()], deps, 2, restart);
+  await new Promise(resolve => setImmediate(resolve));
+  autowrap.markWrapped('s1', 3);
+  autowrap.tick([session()], deps, 4, restart);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(count, 1);
+  reject(Object.assign(new Error('busy'), { chat: 'mini:ck-h-cont' }));
+  await new Promise(resolve => setImmediate(resolve));
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'autowrap-state.json')));
+  assert.equal(state.s1.phase, 'restarted');
+  assert.match(state.s1.reason, /started, first prompt not delivered/);
+});
+
+test('persisted restarting expires after ten minutes and manual wrap can recover', () => {
+  const { deps, dir } = setup({ autoWrap: { autoRestart: true } });
+  const file = path.join(dir, 'autowrap-state.json');
+  fs.writeFileSync(file, JSON.stringify({ s1: { phase: 'restarting', wrappedAt: 1, restartingAt: 100 } }));
+  assert.equal(autowrap.tick([session()], deps, 600100).s1.phase, 'restarting');
+  assert.equal(autowrap.tick([session()], deps, 600101).s1.phase, 'restart-refused');
+  fs.writeFileSync(file, JSON.stringify({ s1: { phase: 'restarting', wrappedAt: 1 } }));
+  autowrap.markWrapped('s1', 600002);
+  assert.equal(JSON.parse(fs.readFileSync(file)).s1.phase, 'wrapped');
+});
+
+test('pending first prompt marks continuation restarted without a failure label', async () => {
+  const { deps, dir } = setup({ autoWrap: { autoRestart: true } });
+  deps.listChats = () => [{ name: 'ck-work', createdBy: { scope: 'hermes', id: 'h' } }];
+  deps.readTranscript = () => '<RESUME>continue</RESUME>';
+  autowrap.markWrapped('s1', 1);
+  autowrap.tick([session()], deps, 2, async () => ({status:'started',chat:'mini:ck-h-cont',firstPrompt:'pending'}));
+  await new Promise(resolve => setImmediate(resolve));
+  const state = JSON.parse(fs.readFileSync(path.join(dir, 'autowrap-state.json')));
+  assert.equal(state.s1.phase, 'restarted');
+  assert.equal(state.s1.reason, undefined);
+});
+
+test('a refused guarded send leaves the session unwrapped, and the default deps never type unguarded', () => {
+  const { calls, deps } = setup(ON);
+  deps.sendInput = () => { throw Object.assign(new Error('approval pending'), { status: 409 }); };
+  autowrap.tick([session()], deps, 1);
+  const saved = fs.existsSync(autowrap._stateFile()) ? JSON.parse(fs.readFileSync(autowrap._stateFile(), 'utf8')) : {};
+  assert.equal(saved.s1, undefined);
+  assert.equal(autowrap.realDeps().sendInput, undefined, 'the server must inject the guarded sender');
+  deps.sendInput = (name, text) => calls.sent.push({ name, text });
+  autowrap.tick([session()], deps, 2);
+  assert.equal(calls.sent.length, 1, 'the next idle tick retries');
+});
+
+test('a chat whose agents still work is neither wrapped nor restarted; it is again once they are done', () => {
+  let working = true;
+  const { calls, deps } = setup({ autoWrap: { enabled: true, thresholdPct: 0.85, autoRestart: true } });
+  Object.assign(deps, { readTranscript: () => '<RESUME>continue</RESUME>', agentsWorking: name => { assert.equal(name, 'ck-work'); return working; } });
+  autowrap.tick([session()], deps, 1);
+  autowrap.tick([session({ liveAgents: [{ id: 'a1' }] })], { ...deps, agentsWorking: () => false }, 2);
+  assert.equal(calls.sent.length, 0);
+  working = false;
+  autowrap.tick([session()], deps, 3);
+  assert.equal(calls.sent.length, 1);
+  working = true;
+  autowrap.tick([session()], deps, 4);
+  assert.equal(calls.created.length, 0);
+  working = false;
+  autowrap.tick([session()], deps, 5);
+  assert.equal(calls.created.length, 1);
+});
+
+test('the screen says whether agents work; a screen that cannot be read counts as working', t => {
+  const { agentsOnScreen } = autowrap, fixture = name => fs.readFileSync(path.join(__dirname, 'fixtures', name + '-v2.1.346.txt'), 'utf8');
+  for (const name of ['agents-waiting', 'agents-waiting-on-shell', 'agents-mixed', 'agents-selected', 'agents-viewed', 'agents-many-waiting', 'agents-many-back', 'agents-many-viewed']) assert.equal(agentsOnScreen(() => fixture(name)), true, name);
+  assert.equal(agentsOnScreen(() => fixture('agents-finished')), false);
+  for (const reply of ['⏺ main', '  ⏺ main\n  ◯ other']) assert.equal(agentsOnScreen(() => reply + '\n\n' + fixture('agents-finished')), false, 'a reply that names a branch');
+  assert.equal(agentsOnScreen(() => ''), true, 'nothing to read');
+  assert.equal(agentsOnScreen(() => { throw new Error('no pane'); }), true);
+});
+
+test('V29: the live "Waiting for background agents" line means agents work, also without the list', () => {
+  const { agentsOnScreen } = autowrap, { visibleRow } = require('../pane-segments'), read = () => fs.readFileSync(path.join(__dirname, 'fixtures/agents-waiting-v2.1.346.txt'), 'utf8');
+  const listless = read().split('\n').map(visibleRow).filter(row => !/^  [⏺◯] (?:main|general-purpose)/.test(row)).join('\n'), rule = '─'.repeat(60);
+  assert.doesNotMatch(listless, /◯/);
+  assert.match(listless, /Waiting for 1 background agent to finish/);
+  assert.equal(agentsOnScreen(() => listless), true);
+  const line = '✻ Waiting for 2 background agents to finish', box = `${rule}\n❯ \n${rule}\n  ⏵⏵ auto mode on (shift+tab to cycle)\n`;
+  const band = '● full  $1.00' + ' '.repeat(40) + 'Review  Details [-]';
+  for (const between of ['', band + '\n\n']) assert.equal(agentsOnScreen(() => line + '\n\n' + between + box), true, JSON.stringify(between));
+  for (const later of ['⏺ Agent "x" finished · 4s', '⏺ done', '✻ Cogitated for 25s · done 4:44 PM']) assert.equal(agentsOnScreen(() => line + '\n\n' + later + '\n\n' + box), false, later);
+  assert.equal(agentsOnScreen(() => line), true, 'no input box: unknown');
+
+  const { calls, deps } = setup(ON);
+  autowrap.tick([session()], { ...deps, agentsWorking: () => agentsOnScreen(() => listless) }, 1);
+  assert.equal(calls.sent.length, 0);
+  autowrap.tick([session()], { ...deps, agentsWorking: () => agentsOnScreen(() => line + '\n\n⏺ done\n\n' + box) }, 2);
+  assert.equal(calls.sent.length, 1);
+});
+
+test('V35: a screen without an input box is unknown: an open dialog blocks auto-wrap, ordinary idle screens do not', () => {
+  const read = name => () => fs.readFileSync(path.join(__dirname, 'fixtures', name + '.txt'), 'utf8');
+  assert.equal(autowrap.agentsOnScreen(read('dialogs/agent-bash-v2.1.346')), true);
+  for (const name of ['accept-edits-v2.1.346', 'plan-mode-v2.1.346', 'claude-plugin-idle', 'first-prompt-statusline-v2.1.294', 'labelled-composer/idle']) assert.equal(autowrap.agentsOnScreen(read(name)), false, name);
 });

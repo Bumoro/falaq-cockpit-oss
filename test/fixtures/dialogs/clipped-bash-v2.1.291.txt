@@ -1,0 +1,20 @@
+ │ python3 -c "open('clipped.txt','w').
+ │ write('CLIPPED_PRIVATE_SENTINEL_CLIP
+ │ PED_PRIVATE_SENTINEL_CLIPPED_PRIVATE
+ │ _SENTINEL_CLIPPED_PRIVATE_SENTINEL_C
+ │ LIPPED_PRIVATE_SENTINEL_CLIPPED_PRIV
+ │ ATE_SENTINEL_CLIPPED_PRIVATE_SENTINE
+ │ L_CLIPPED_PRIVATE_SENTINEL_CLIPPED_P
+ │ RIVATE_SENTINEL_CLIPPED_PRIVATE_SENT
+ │ INEL_CLIPPED_PRIVATE_SENTINEL_CLIPPE
+ │ D_PRIVATE_SENTINEL_')"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ This command requires approval
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and don’t ask again for:
+      python3 *
+   3. No
+
+ Esc to cancel · Tab to amend

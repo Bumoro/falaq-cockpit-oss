@@ -1,0 +1,10 @@
+Synthetic permission layout: footer after blank menu padding
+────────────────────────────────────────────────────────────
+ Bash command
+ git status
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ Enter to select · ↑/↓ to navigate · Esc to cancel

@@ -1,0 +1,14 @@
+Claude Code v2.1.304
+────────────────────────────────────────────────────────────────
+Ready to code?
+
+Here is Claude's plan:
+Create a small page with a fruit selector.
+
+Would you like to proceed?
+
+❯ 1. Yes, and auto-accept edits
+  2. Yes, manually approve edits
+  3. No, keep planning
+
+Esc to cancel · Tab to amend

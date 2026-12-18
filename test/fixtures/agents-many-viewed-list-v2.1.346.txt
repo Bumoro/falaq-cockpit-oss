@@ -1,0 +1,50 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;246mv2.1.346[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;246mOpus 5.5 · API Usage Billing[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;246m/Users/sample/work[39m
+
+
+[38;5;246m›[39m [38;5;246mFrom main[39m
+[38;5;246m[48;5;237m❯ [38;5;231mSort one sample file[39m
+
+[49m  [38;5;246mRan [1m1[0m[38;5;246m shell command [39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;5;174m·[39m [38;5;216mSc[38;5;174murrying… [38;5;246m(30s · ↑[39m [38;5;246m6 tokens)[39m
+[38;5;246m  ⎿  Tip: Use /theme to change the color theme[39m
+
+[38;5;37m───────────────────────────────────────────────────────────────────────────────────────────────[38;5;16m[48;5;37m sample seven [38;5;37m[49m─
+[39m❯ [2mMessage @general-purpose…
+[0m[38;5;37m──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;246m↑/↓ to select · ctrl+x ctrl+k to stop all agents[39m
+
+  [38;5;246m◯ main[39m                                                                                            [38;5;246m↑ 2 more[39m
+  [38;5;246m◯ general-purpose[39m  [38;5;246msample three[39m                                                           [38;5;246m30s · ↓ 6 tokens[39m
+  [38;5;246m◯ general-purpose[39m  [38;5;246msample four[39m                                                            [38;5;246m30s · ↓ 6 tokens[39m
+  [38;5;246m◯ general-purpose[39m  [38;5;246msample five[39m                                                            [38;5;246m30s · ↓ 6 tokens[39m
+  [38;5;246m◯ general-purpose[39m  [38;5;246msample six[39m                                                             [38;5;246m30s · ↓ 6 tokens[39m
+[38;5;153m❯[39m [1m[38;5;153m⏺ general-purpose[0m  [1m[38;5;153msample seven[0m                                                           [1m30s · ↓ 6 tokens[0m
+  [38;5;246m↓ 2 more[39m

@@ -130,12 +130,15 @@ class PurposeTitles {
     let changed = false;
     for (const session of Array.isArray(sessions) ? sessions : []) {
       if (!session || !session.sessionId || ['ended', 'dead'].includes(session.state)) continue;
+      const id = String(session.sessionId), prior = this.cache[id];
+      const currentVersion = prior && prior.v === 2;
+      if (currentVersion && now - Number(prior.updatedAt || 0) < REFRESH_MS) continue;
+      // Yield before each transcript parse so a full sweep never stalls the server.
+      await new Promise(resolve => setImmediate(resolve));
       const prompts = promptsForSession(session);
       if (!prompts.length) continue;
       const subject = subjectForSession(session);
-      const id = String(session.sessionId), prior = this.cache[id], sig = signature(prompts, subject);
-      const currentVersion = prior && prior.v === 2;
-      if (currentVersion && now - Number(prior.updatedAt || 0) < REFRESH_MS) continue;
+      const sig = signature(prompts, subject);
       if (currentVersion && prior.source === 'local' && prior.promptSignature === sig) continue;
       let title = '', source = 'heuristic';
       try { title = sanitizeTitle(await this.summarize(prompts, session)); } catch (e) {}

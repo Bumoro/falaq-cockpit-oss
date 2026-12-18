@@ -1,0 +1,18 @@
+Claude Code v2.1.317
+────────────────────────────────────────────────────────────────
+Tool use
+ example - inspect Tool: (MCP)
+ record: "fruit"
+ count: 2
+ enabled: true
+
+ About the example - inspect Tool:
+ │ Inspect the example record.
+
+Do you want to proceed?
+
+❯ 1. Yes
+  2. Yes, and don't ask again for example - inspect commands in /workspace
+  3. No
+
+Esc to cancel

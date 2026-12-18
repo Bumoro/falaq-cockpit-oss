@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Falaq Mission Control</title>
+<link rel="stylesheet" href="/files-view.css">
 <style>
   /* Stage 2: approved Apple-clean visual system. */
   :root{
@@ -53,7 +54,9 @@
   :root.dev .nondev-only{display:none}
   .wrap{max-width:1024px;margin:0 auto;padding:0 22px 96px}
 
-  header.brand{position:sticky;top:0;z-index:18;display:flex;align-items:center;gap:16px;height:56px;padding:0 22px;margin:0 -22px 8px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line-2)}
+  .ck-nav{display:flex;align-items:center;gap:4px}.ck-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 12px;border-radius:999px;color:var(--link);font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap}.ck-nav a[aria-current="page"]{background:var(--blue-bg);color:var(--ink)}.ck-nav a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  header.brand{position:sticky;top:0;z-index:18;display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;min-height:56px;padding:0 22px;margin:0 -22px 8px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line-2)}
+  @media (max-width:1000px){header.brand .ck-nav{order:5;flex-basis:100%;justify-content:space-between}}
   header.brand img{height:26px;width:auto}
   header.brand .t{font-size:17px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
   header.brand .t b{font-weight:600}
@@ -68,9 +71,10 @@
   .switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
   :root.dev .switch{background:var(--blue)}
   :root.dev .switch::after{transform:translateX(16px)}
-  header.brand .cta{background:var(--blue);color:#fff;border:0;border-radius:980px;padding:7px 16px;font-size:14px;font-weight:500;transition:background .15s;white-space:nowrap}
-  header.brand .cta:hover{background:var(--blue-press)}
+  header.brand .cta,#pairingControls #pairDeviceStart{background:var(--blue);color:#fff;border:0;border-radius:980px;padding:7px 16px;font-size:14px;font-weight:500;transition:background .15s;white-space:nowrap}
+  header.brand .cta:hover,#pairingControls #pairDeviceStart:hover{background:var(--blue-press)}
 
+  #pairingControls #pairDeviceLabel{width:200px;max-width:100%}#pairingControls label{display:flex;align-items:center;gap:8px;color:var(--ink-2);flex-wrap:wrap}#pairingControls button:disabled{opacity:.55;cursor:wait}
   .hero{padding:40px 2px 8px}
   .hero h1{margin:0 0 8px;font-size:clamp(30px,4.2vw,44px);font-weight:600;letter-spacing:-.03em;line-height:1.06;text-wrap:balance}
   .hero .lede{margin:0 0 26px;font-size:19px;color:var(--ink-2);letter-spacing:-.015em}
@@ -102,9 +106,10 @@
   .needs-msg{color:var(--ink);font-size:17px;line-height:1.45;font-weight:400;letter-spacing:-.015em}
   .card .approve{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   .card .approve .q{flex-basis:100%;font-size:15px;color:var(--ink-2);margin-bottom:2px}
-  .card .approve-btn{border-radius:980px;padding:9px 18px;font-size:15px;font-weight:500;border:0;background:var(--gray-bg);color:var(--ink);transition:background .15s}
+  .card .resume-btn{align-self:flex-start}.section-head .resume-all{margin-left:auto}
+.card .approve-btn,#pairingControls button{border-radius:980px;padding:9px 18px;font-size:15px;font-weight:500;border:0;background:var(--gray-bg);color:var(--ink);transition:background .15s}
   .card .approve-btn:first-of-type{background:var(--blue);color:#fff}
-  .card .approve-btn:hover{background:var(--line-2)}
+  .card .approve-btn:hover,#pairingControls button:hover{background:var(--line-2)}
   .card .approve-btn:first-of-type:hover{background:var(--blue-press)}
   .card .agents{display:flex;flex-direction:column;gap:3px}
   .card .agrow{font-size:13px;color:var(--ink-3)}
@@ -161,7 +166,7 @@
   .modal{background:var(--surface);border:1px solid var(--line-2);border-radius:18px;padding:24px;width:min(560px,92vw);box-shadow:var(--shadow-lift)}
   .modal h2{margin:0 0 18px;font-size:22px;font-weight:600;letter-spacing:-.02em}.modal label{display:block;font-size:13px;color:var(--ink-2);margin:12px 0 5px}
   .modal .model-row{display:flex;gap:8px;align-items:stretch}.modal .model-row select{flex:1;min-width:0}.modal .model-refresh{flex:none;border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:0 12px;font:inherit;cursor:pointer}.modal .model-refresh:disabled{opacity:.5;cursor:progress}
-.modal input,.modal textarea,.modal select{width:100%;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}.modal input:focus,.modal textarea:focus,.modal select:focus{border-color:var(--blue)}
+.modal input,.modal textarea,.modal select,#pairingControls input{width:100%;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}.modal input:focus,.modal textarea:focus,.modal select:focus,#pairingControls input:focus{border-color:var(--blue)}
   .modal textarea{min-height:90px;resize:vertical}.modal .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}.modal .actions .warn{background:var(--blue)!important;color:#fff!important;border-color:var(--blue)}
 
   .panel{position:fixed;top:0;right:0;bottom:0;width:min(720px,94vw);background:var(--bg);border-left:1px solid var(--line);box-shadow:-24px 0 60px -28px rgba(0,0,0,.45);display:none;flex-direction:column;z-index:31}
@@ -175,7 +180,7 @@
   .termbar{display:flex;align-items:center;gap:10px;padding:9px 15px;color:var(--term-dim);background:var(--term-bg);font-size:12.5px;border-bottom:1px solid rgba(255,255,255,.07)}
   .termz{margin-left:auto;display:flex;align-items:center;gap:5px}.zbtn{width:29px;height:27px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--term-fg);font-weight:600}.zbtn:hover{background:rgba(255,255,255,.12)}.zlab{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
   /* Stage 1: readable, word-wrapping terminal and transcript. */
-  #screen,#transcript{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;margin:0;padding:18px 20px;font:var(--term-size,14px)/1.62 var(--mono);letter-spacing:0;color:#F5F5F7;background:#1D1D1F;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;cursor:text}
+  #screen,#transcript,#fleetScreen{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain;margin:0;padding:18px 20px;font:var(--term-size,14px)/1.62 var(--mono);letter-spacing:0;color:#F5F5F7;background:#1D1D1F;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;cursor:text}
   #screen:focus,#transcript:focus{outline:none;box-shadow:inset 0 0 0 2px var(--blue,#0071E3)}
   .tcaret{display:inline-block;width:0;height:1.15em;margin:0;vertical-align:text-bottom;border-left:2px solid var(--term-dim)}
   #screen:focus .tcaret{border-left-color:var(--term-g);animation:tcaret-blink 1.06s steps(1,end) infinite}
@@ -183,9 +188,13 @@
   @media (prefers-reduced-motion:reduce){#screen:focus .tcaret{animation:none}}
   #transcript{display:none}#transcript .empty2{color:var(--term-dim)}
   .panel.full #screen,.panel.full .kbar,.panel.full .termbar-lbl{display:none}.panel.full #transcript{display:block}
-  #pView.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  #pView.on,#pFilesBtn.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  #pFiles{display:none;flex:1;min-height:0;overflow:auto;padding:10px}.panel.files #pFiles{display:block}.panel.files #screen,.panel.files #transcript,.panel.files .kbar,.panel.files .termbar,.panel.files .attach{display:none}#pFilesBtn .files-count{margin-left:4px;font-variant-numeric:tabular-nums}
   .panel .kbar{display:flex;align-items:center;gap:8px;padding:10px 16px 0;font-size:13px;color:var(--ink-3)}.panel .kbar .dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none;transition:background .15s}.panel .kbar.live .dot{background:var(--green)}.panel .kbar.live b{color:var(--green)}
-  .modal input:focus-visible,.modal textarea:focus-visible,.modal select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .modal input:focus-visible,.modal textarea:focus-visible,.modal select:focus-visible,#pairingControls input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .panel-composer{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;flex:none;padding:10px 16px;border-top:1px solid var(--line-2)}.panel-composer textarea{flex:1;min-width:0;min-height:44px;max-height:132px;resize:none;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:16px;line-height:1.4}.panel-composer button{min-width:72px;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-weight:600}.panel-composer button:disabled{opacity:.55;cursor:wait}.composer-notice{flex-basis:100%;color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}.composer-notice:empty{display:none}
+  .panel-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;flex:none;padding:10px 16px;border-top:1px solid var(--line-2);color:var(--ink-2);font-size:15px}.panel-note a{display:inline-flex;align-items:center;min-height:44px;color:var(--link)}.panel-note .act{min-height:44px}.panel.ended :is(.kbar,.termbar,.resume-box){display:none}.panel-pending{flex:none;max-height:40%;overflow:auto;padding:0 16px}.view-only{color:var(--ink-2);font-size:13px}
+  @media (max-height:500px){.panel :is(.resume-box,.ctx,.termbar,.kbar,.attach){display:none}.panel header{padding:6px 12px;flex-wrap:nowrap;overflow-x:auto}.panel header>*{flex:none}.panel header .title{flex:1 1 120px}.panel header :is([data-action="close-panel"],[data-fleet-action="close"]){position:sticky;right:0}.panel-composer{padding:6px 12px}}
   .attach{font-size:13px;color:var(--ink-3);padding:0 16px 12px}.attach a{color:var(--link);cursor:pointer}
   @media (max-width:760px){.wrap{padding:0 16px 60px}header.brand{padding:0 16px;margin:0 -16px 8px}.autowrap-control{display:none}.needs-grid{grid-template-columns:1fr}.dl{display:none}.panel{max-width:100vw}.section-head{margin-top:38px}}
   @media (max-width:520px){header.brand img{display:none}.brand-sub{display:none}.clock{display:none}.hero{padding-top:28px}.card{padding:18px}.panel header{align-items:flex-start}.termbar-lbl{max-width:180px}}
@@ -200,22 +209,37 @@
     .task-card{flex-wrap:wrap}.task-actions{flex-wrap:wrap}
     .duplicate-banner>*{max-width:100%}.duplicate-banner button{white-space:normal;overflow-wrap:anywhere}
     .system summary{flex-wrap:wrap}
-    .panel{inset:0;width:100%!important;max-width:none;height:100vh;height:100dvh;border:0;padding-bottom:calc(68px + env(safe-area-inset-bottom));box-shadow:none}
+    .panel{inset:0;width:100%!important;max-width:none;height:100vh;height:100dvh;border:0;padding-bottom:env(safe-area-inset-bottom);box-shadow:none}
     .panel .pgrab{display:none}
     .panel header{min-width:0;max-width:100%;padding-top:max(14px,env(safe-area-inset-top))}
     .panel header .title{min-width:0;max-width:100%}
-    .panel [data-action="close-panel"]{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;min-width:88px;min-height:44px;background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:var(--shadow-lift)}
+    .panel header .act{min-height:44px}.panel .kbar,.panel .resume-box{display:none}
     .panel .termbar,.panel .kbar,.panel .attach{min-width:0;max-width:100%}
     .panel .termbar{flex-wrap:wrap}.panel .termbar-lbl{min-width:0;max-width:100%}
     #kbState,.panel .attach{min-width:0;overflow-wrap:anywhere}
   }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Target-side dev approvals */
+.peer-approvals[hidden]{display:none}.peer-approvals{margin:20px 0}.peer-approvals h2{font-size:20px;margin:0 0 12px}.peer-approval-list{display:grid;gap:12px}.peer-approval{padding:18px;border:1px solid var(--amber);border-radius:var(--radius,12px);background:var(--surface);min-width:0}.peer-approval h3{font-size:16px;margin:0 0 8px}.peer-approval-meta{color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}.peer-approval-prompt{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin:12px 0}.peer-approval-actions{display:flex;gap:10px;flex-wrap:wrap}.peer-approval-actions button{min-height:44px;padding:8px 18px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:inherit;font:inherit;cursor:pointer}.peer-approval-actions button:first-child{background:var(--amber);color:#201a06}.peer-approval-actions button:disabled{opacity:.55;cursor:wait}.peer-approval-note{font-size:13px;color:var(--ink-2);margin:8px 0}.peer-approval-status{margin:8px 0;font-size:14px}
+/* --- Hermes panel (Phase 4b) --- */
+#hermesPanel{margin:20px 0;padding:20px;border:1px solid var(--line-2);border-radius:var(--radius);background:var(--surface)}
+#hermesPanel h2{margin:0 0 12px;font-size:20px}#hermesPanel h3{font-size:15px;margin:18px 0 8px}
+#hermesPanel p{color:var(--ink-2);margin:8px 0}#hermesPanel ul{padding-left:20px;margin:8px 0;overflow-wrap:anywhere}
+#hermesCalls{max-height:260px;overflow:auto;font-size:13px;font-variant-numeric:tabular-nums}#hermesPanel a{color:var(--link)}
+/* --- end Hermes panel (Phase 4b) --- */
+.approve .q{white-space:pre-wrap;overflow-wrap:anywhere}
+.approval-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1000;background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+.fleet-group{grid-column:1/-1;min-width:0;border:1px solid var(--line,#ddd);border-radius:12px;margin:8px 0;background:var(--surface,#fff)}
+.fleet-group>summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style-position:inside}.fleet-group-body{padding:0 14px 12px}.fleet-group .fleet-group{border-radius:8px}.fleet-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.fleet-card-grid:empty{display:none}.fleet-host-status{font-size:12px;font-weight:400;color:var(--muted,#777)}.fleet-needs{color:var(--warn,#b45b00)}.fleet-empty{color:var(--muted,#777)}
+.approve .option-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:6px;padding:10px 12px;text-align:left}.approve .option-label{flex:1}.approve .option-note{font-size:11px;color:var(--link)}
 </style>
 </head>
-<body><div class="wrap">
+<body><div id="pairingBanner" role="alert" hidden style="padding:16px;background:#fff0cc;color:#382700;font:16px system-ui;position:relative;z-index:30">Pair this device: open Cockpit on the laptop, choose “Pair a device” on the Live page, then open its pairing link here.</div><div class="wrap">
 <header class="brand">
   <img src="/falaq-logo.png" alt="Falaq" id="brandLogo">
   <div class="t"><b>Falaq/Cockpit</b> <span class="brand-sub">· Mission Control</span></div>
+  <nav class="ck-nav" aria-label="Cockpit pages"><a href="m">Phone</a><a href="chat">Chats</a><a href="live" aria-current="page">Mission control</a></nav>
   <div class="spacer"></div>
   <span class="devwrap"><span class="dl">Developer view</span><button class="switch" id="devToggle" role="switch" aria-checked="false" aria-label="Developer view"></button></span>
   <div class="autowrap-control" title="Wrap controlled chats at a safe idle moment when context reaches the configured threshold">
@@ -226,10 +250,31 @@
   <div class="clock" id="clock"></div>
   <button class="cta" data-action="open-modal">+ New Chat</button>
 </header>
+<section id="pairingControls" hidden style="margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:16px">
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center"><strong>Paired devices</strong><label>Device name <input id="pairDeviceLabel" maxlength="100" placeholder="My phone"></label><button id="pairDeviceStart" type="button">Pair a device</button><button id="rotateUiToken" type="button">Rotate UI token</button></div>
+  <div id="pairDeviceResult" role="status" style="margin-top:12px" hidden><p id="pairDeviceMessage"></p><input id="pairDeviceUrl" readonly aria-label="Pairing URL" style="width:min(100%,650px)"><button id="pairDeviceCopy" type="button">Copy link</button><p>Open this link on your device within 10 minutes. It works once.</p></div>
+  <ul id="pairDeviceList" style="padding-left:20px"></ul>
+</section>
 <div id="offlineBanner">⚠ server offline — showing stale data</div>
 <div class="needs-strip" id="needsStrip"></div>
 <div class="duplicate-banner" id="duplicateBanner"></div>
 
+<section class="peer-approvals" id="peerApprovals" aria-labelledby="peerApprovalsTitle" hidden>
+  <h2 id="peerApprovalsTitle">Approvals</h2>
+  <p class="peer-approval-status" id="peerApprovalStatus" role="status"></p>
+  <div class="peer-approval-list" id="peerApprovalList"></div>
+</section>
+<!-- /* --- Hermes panel (Phase 4b) --- */ -->
+<section id="hermesPanel" aria-labelledby="hermesTitle" hidden>
+  <h2 id="hermesTitle">Hermes</h2>
+  <p id="hermesPolicy"></p><p id="hermesCounts"></p>
+  <p id="hermesActivityStatus" role="status"></p>
+  <h3>Live chats</h3><ul id="hermesChats"></ul>
+  <h3>Pending approvals</h3><ul id="hermesApprovals"></ul>
+  <h3>Queued requests</h3><ul id="hermesQueue"></ul>
+  <h3>Recent calls</h3><ul id="hermesCalls"></ul>
+</section>
+<!-- /* --- end Hermes panel (Phase 4b) --- */ -->
 <details class="system" id="systemDetails">
   <summary><span class="chev">▸</span> <span class="nondev-only">Usage &amp; system</span><span class="dev-only">System &amp; usage</span><span class="dev-only" style="color:var(--ink-3);font-weight:400">— telemetry and background activity</span><span class="update-pill" id="updatePill">Update available</span></summary>
   <div class="system-body">
@@ -251,7 +296,7 @@
   <div class="needs-grid" id="needsGrid"></div>
 </section>
 
-<div class="section-head"><h2 class="sec">Sessions</h2><span class="section-count" id="runningCount">0 sessions</span></div>
+<div class="section-head"><h2 class="sec">Sessions</h2><span class="section-count" id="runningCount">0 sessions</span><button class="act resume-all" id="resumeAll" data-action="resume-all" hidden title="Relaunch every stopped chat with its saved conversation, one at a time">↻ Resume all</button></div>
 <div class="grid" id="grid"></div>
 <div class="empty" id="empty" hidden>No live sessions.</div>
 
@@ -274,7 +319,7 @@
   <label>Provider</label>
   <select id="mProvider"><option value="claude" selected>Claude</option><option value="codex">Codex</option><option value="ollama">Ollama</option><option value="agy">Antigravity</option></select>
   <label>Model</label>
-  <div class="model-row"><select id="mModel"><option value="sonnet" selected>Sonnet 5</option></select><button type="button" class="model-refresh" data-action="refresh-models" title="Refresh the model list" aria-label="Refresh the model list">↻</button></div>
+  <div class="model-row"><select id="mModel"><option value="opus" selected>Opus</option></select><button type="button" class="model-refresh" data-action="refresh-models" title="Refresh the model list" aria-label="Refresh the model list">↻</button></div>
   <label>Effort</label>
   <select id="mEffort"><option selected>medium</option></select>
   <label style="display:flex;align-items:center;gap:6px;color:var(--txt);font:inherit;margin:4px 0;"><input type="checkbox" id="mUltra"> Ultracode (multi-agent)</label>
@@ -289,29 +334,177 @@
     <button class="act dev-only" id="pView" data-action="toggle-view" title="Switch between the live terminal and the full session log">📜 Full log</button>
     <select class="dev-only" id="pModel" title="Switch model"><option value="">model…</option></select>
     <select class="dev-only" id="pEffort" title="Switch effort"><option value="">effort…</option></select>
+    <button class="act" id="pFilesBtn" data-action="toggle-files" aria-expanded="false" aria-controls="pFiles" aria-label="Files, 0">Files<span class="files-count" id="pFilesCount">0</span></button>
     <button class="act warn" data-action="wrap-save" title="Save session log then you close">Wrap &amp; Save</button>
     <button class="act danger" data-action="kill-chat">Kill</button>
     <button class="act" data-action="close-panel">Close</button>
   </header>
   <div class="resume-box" id="pResume"></div>
   <div class="ctx" id="pCtx"></div>
-  <div class="termbar"><span class="termbar-lbl">Live terminal — click below, then type to take over</span>
+  <div class="termbar"><span class="termbar-lbl">Live terminal — click below to type straight into it</span>
     <span class="termz"><button class="zbtn" data-action="term-zoom-out" aria-label="Smaller text">A−</button><span class="zlab" id="zLab">14px</span><button class="zbtn" data-action="term-zoom-in" aria-label="Larger text">A+</button></span>
   </div>
   <pre id="screen" tabindex="0" title="Click here, then type — your keystrokes go straight to the terminal"></pre>
   <pre class="dev-only" id="transcript" tabindex="0" title="Full session — scroll to read the whole conversation"></pre>
+  <div id="pFiles" aria-label="Chat files"></div>
+  <div class="panel-note" id="pNote" role="status" hidden></div>
+  <form class="panel-composer" id="pComposer"><textarea id="pInput" rows="1" maxlength="4000" placeholder="Message this chat…" aria-label="Message this chat"></textarea><button type="submit" id="pSend">Send</button><div class="composer-notice" id="pNotice" role="status"></div></form>
   <div class="kbar" id="kbar"><span class="dot"></span><span id="kbState">Click the screen, then type — keys (incl. Ctrl/Alt, arrows, Esc, Tab, paste) go straight to the terminal.</span></div>
   <div class="attach dev-only">terminal takeover: <span id="pAttach"></span> <a data-action="copy-attach">copy</a></div>
 </div>
 
+<script src="/md.js"></script>
+<script src="/chat-list.js"></script>
+<script src="/files-view.js"></script>
 <script>
-const STALE_MS=10*60*1000;
+function errorText(code, {host = 'this device', detail, state} = {}) {
+  code = String(code || 'Could not complete the request.');
+  if (code === 'draft present' || detail === 'left in input box') return `There's unsent text in that chat's input box on ${host}. Clear it there, then send again.`;
+  if (code === 'busy') return host === 'this device' ? 'That chat is still working.' : `The ${host} chat is still working.`;
+  if (code === 'approval pending') return 'That chat is waiting on a question. Answer it first.';
+  if (code === 'pane unavailable') return "Couldn't read the chat screen.";
+  if (code === 'offline' || code === 'stale' || / (offline|stale)$/.test(code) || state === 'offline' || state === 'stale') return `${host} is offline.`;
+  if (code === '504' || code.includes('outcome unknown')) return 'Not sure it was delivered. Refresh before retrying.';
+  if (code === 'pair this device') return 'This phone needs to be paired again.';
+  if (code === 'forbidden origin') return 'This page cannot send requests. Open Cockpit directly and try again.';
+  if (code.startsWith('text exceeds 4000 characters')) return 'Too long; use paste mode.';
+  if (code === 'control characters are not allowed') return 'Remove control characters from the message, then send again.';
+  return code;
+}
+function approvalToast(message){const prior=document.querySelector('.approval-toast');if(prior)prior.remove();const el=document.createElement('div');el.className='approval-toast';el.setAttribute('role','status');el.textContent=message;document.body.appendChild(el);setTimeout(()=>el.remove(),2500);}
+
 const WARN=0.5, AMBER=0.35;               // context thresholds
 const PAGE_STARTED=Date.now();
 let prevNeeds=new Set(), failCount=0, TOKEN='', openChat=null, chatsCache=[], panelProviderHint={}, panelSwitchFor=null, cwds=new Set(), taskCache=[], staleTasksOpen=false, duplicateCache=[], duplicateSessions=[], duplicateNotice=null, duplicateBusy=false, activeOnly=false, tickInFlight=false;
 document.getElementById('brandLogo').addEventListener('error',e=>{e.currentTarget.style.display='none';});
-fetch('/api/token').then(r=>r.text()).then(t=>{TOKEN=t;loadAutoWrap();loadDispatch();loadUpdate();}).catch(()=>{});
+// The management API confirms this is the local listener before exposing controls.
+async function loadPairDevices(){
+  const controls=document.getElementById('pairingControls');
+  try{const r=await fetch('/api/pair/devices',{headers:H(),cache:'no-store'});if(!r.ok){controls.hidden=true;return;}controls.hidden=false;const devices=await r.json(),list=document.getElementById('pairDeviceList');list.replaceChildren();
+    for(const device of devices.filter(d=>d.revokedAt===null)){const item=document.createElement('li'),revoke=document.createElement('button');item.style.marginTop='10px';item.append(document.createTextNode(device.label+' · '+new Date(device.createdAt).toLocaleDateString()+' '));revoke.textContent='Revoke';revoke.type='button';revoke.addEventListener('click',async()=>{revoke.disabled=true;try{const response=await fetch('/api/pair/revoke',{method:'POST',headers:H(),body:JSON.stringify({id:device.id})});if(!response.ok)throw new Error('Could not revoke device.');await loadPairDevices();}catch(e){revoke.disabled=false;document.getElementById('pairDeviceMessage').textContent=e.message;document.getElementById('pairDeviceResult').hidden=false;}});item.append(revoke);list.append(item);}
+    if(!list.children.length){const item=document.createElement('li');item.textContent='No paired devices yet.';list.append(item);}
+  }catch(e){document.getElementById('pairDeviceResult').hidden=false;document.getElementById('pairDeviceMessage').textContent=e.message;}
+}
+document.getElementById('pairDeviceStart').addEventListener('click',async()=>{
+  const button=document.getElementById('pairDeviceStart'),message=document.getElementById('pairDeviceMessage'),url=document.getElementById('pairDeviceUrl'),copy=document.getElementById('pairDeviceCopy');button.disabled=true;document.getElementById('pairDeviceResult').hidden=false;url.value='';copy.hidden=true;
+  try{const r=await fetch('/api/pair/start',{method:'POST',headers:H(),body:JSON.stringify({label:document.getElementById('pairDeviceLabel').value})});if(!r.ok)throw new Error('Could not create a pairing link.');const result=await r.json();url.value=result.url||'';url.hidden=!result.url;copy.hidden=!result.url;message.textContent=result.url?'Pairing link ready. Copy it to your device.':'Configure allowedHosts with your tailnet hostname, then generate a new pairing link.';}
+  catch(e){message.textContent=e.message;}finally{button.disabled=false;}
+});
+document.getElementById('rotateUiToken').addEventListener('click',async()=>{
+  const button=document.getElementById('rotateUiToken');button.disabled=true;
+  const message=document.getElementById('pairDeviceMessage');document.getElementById('pairDeviceResult').hidden=false;
+  try{const response=await fetch('/api/token/rotate',{method:'POST',headers:H()});if(!response.ok)throw new Error('Could not rotate the UI token.');TOKEN=await pairingTokenResponse(await fetch('/api/token',{cache:'no-store'}));message.textContent='UI token rotated. Open pages refresh automatically.';}
+  catch(error){message.textContent=error.message;}finally{button.disabled=false;}
+});
+document.getElementById('pairDeviceCopy').addEventListener('click',async()=>{const url=document.getElementById('pairDeviceUrl');try{await navigator.clipboard.writeText(url.value);document.getElementById('pairDeviceMessage').textContent='Link copied. Open it on your device.';}catch(e){url.focus();url.select();document.getElementById('pairDeviceMessage').textContent='Select and copy the pairing link.';}});
+window.addEventListener('focus',()=>{if(TOKEN)loadPairDevices();});
+// Refresh a rotated UI token once per request; preserve bodies and abort signals on retry.
+const cockpitNativeFetch = window.fetch.bind(window);
+let tokenRefreshPending = null;
+async function cockpitFetch(input, options = {}) {
+  const response = await cockpitNativeFetch(input, options);
+  const requestHeaders = new Headers(options.headers || {});
+  if (response.status !== 403 || !requestHeaders.has('x-cockpit-token')) return response;
+  if (!tokenRefreshPending) tokenRefreshPending = cockpitNativeFetch('/api/token', {cache:'no-store'})
+    .then(pairingTokenResponse).then(value => { TOKEN = value; return value; })
+    .finally(() => { tokenRefreshPending = null; });
+  const token = await tokenRefreshPending;
+  requestHeaders.set('x-cockpit-token', token);
+  return cockpitNativeFetch(input, {...options, headers:requestHeaders});
+}
+window.fetch = cockpitFetch;
+function pairingTokenResponse(r){if(r.status===401){document.getElementById('pairingBanner').hidden=false;throw new Error('pair this device');}if(!r.ok)throw new Error(String(r.status));document.getElementById('pairingBanner').hidden=true;return r.text();}
+// Bound fetch AND body parsing, even if a transport ignores abort.
+async function fleetRequest(url,options,read,ms=5000){
+  const controller=new AbortController();let timeout;
+  try{return await Promise.race([
+    fetch(url,{...options,signal:controller.signal}).then(read),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(new Error('Fleet request timed out'));},ms);}),
+  ]);}finally{clearTimeout(timeout);}
+}
+let fleetTokenPromise=null, fleetTokenRetryAt=0;
+function fleetEnsureToken(){
+  if(fleetTokenPromise)return fleetTokenPromise;
+  if(TOKEN||Date.now()<fleetTokenRetryAt)return Promise.resolve();
+  fleetTokenRetryAt=Date.now()+9000;
+  fleetTokenPromise=fleetRequest('/api/token',{},pairingTokenResponse)
+    .then(t=>{TOKEN=t;loadAutoWrap();loadDispatch();loadUpdate();loadPairDevices();})
+    .catch(()=>{}).finally(()=>{fleetTokenPromise=null;});
+  return fleetTokenPromise;
+}
+const fleetTokenReady=fleetEnsureToken();
 function H(){return {'x-cockpit-token':TOKEN,'Content-Type':'application/json'};}
+// Target-side dev approvals. Keep requests separate from the sessions response contract.
+let peerApprovalEntries=[], peerApprovalLoading=false;
+const peerApprovalBusy=new Set();
+function renderPeerApprovals(entries){
+  peerApprovalEntries=entries||[];
+  const pending=peerApprovalEntries.filter(entry=>entry.status==='pending'||entry.status==='approving');
+  const section=document.getElementById('peerApprovals');
+  section.hidden=!pending.length&&!document.getElementById('peerApprovalStatus').textContent;
+  document.getElementById('peerApprovalList').innerHTML=pending.map(entry=>{
+    const body=entry.body||{}, requester=entry.requestedBy||{}, busy=peerApprovalBusy.has(entry.id)||entry.status==='approving';
+    return `<article class="peer-approval"><h3>${esc(body.title||'Dev chat requested')}</h3><div class="peer-approval-meta">Workspace alias: ${esc(body.cwd||'—')} · Provider: ${esc(body.provider||'claude')} · Model: ${esc(body.model||'Default')} · Effort: ${esc(body.effort||'Default')} · Ultracode: ${body.ultracode?'On':'Off'} · Profile: ${esc(body.profile||'dev')} · ${requester.scope==='hermes'?'Requested by Hermes: ':'Requesting peer: '}${esc(requester.label||requester.id||'Peer')}</div><p class="peer-approval-prompt" tabindex="0" aria-label="Full requested prompt">${esc(body.prompt||'No initial prompt.')}</p><p class="peer-approval-note">${body.provider==='codex'&&(body.createdBy?.scope==='hermes'||requester.scope==='hermes')?'Full access — no sandbox, no prompts':'Approving starts a chat with full development permissions on this machine.'}</p><div class="peer-approval-actions"><button type="button" data-action="peer-approval" data-approval-id="${esc(entry.id)}" data-decision="approve" ${busy?'disabled':''}>${busy?'Starting…':'Approve'}</button><button type="button" data-action="peer-approval" data-approval-id="${esc(entry.id)}" data-decision="deny" ${busy?'disabled':''}>Deny</button></div></article>`;
+  }).join('');
+}
+async function loadPeerApprovals(){
+  if(!TOKEN||peerApprovalLoading)return;
+  peerApprovalLoading=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+  try{const response=await fetch('/api/approvals',{headers:H(),signal:controller.signal,cache:'no-store'});if(response.ok){const data=await response.json();renderPeerApprovals(data.approvals||[]);}}
+  catch(e){}finally{clearTimeout(timer);peerApprovalLoading=false;}
+}
+async function decidePeerApproval(el){
+  const id=el.dataset.approvalId, decision=el.dataset.decision;
+  if(!id||!['approve','deny'].includes(decision)||peerApprovalBusy.has(id))return;
+  peerApprovalBusy.add(id);renderPeerApprovals(peerApprovalEntries);
+  const status=document.getElementById('peerApprovalStatus');status.textContent=decision==='approve'?'Starting approved chat…':'Denying request…';
+  try{
+    const response=await fetch('/api/approvals/'+encodeURIComponent(id)+'/'+decision,{method:'POST',headers:H(),body:'{}'});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Could not update the approval.');
+    status.textContent=decision==='approve'?'Chat started'+(result.chatName?': '+result.chatName:'.'):'Request denied.';
+    await loadPeerApprovals();tick();
+  }catch(error){status.textContent=error.message||'Could not reach Cockpit. Refresh to check the request status.';}
+  finally{peerApprovalBusy.delete(id);renderPeerApprovals(peerApprovalEntries);}
+}
+/* --- Hermes panel (Phase 4b) --- */
+let hermesActivityLoading=false;
+function renderHermesActivity(data){
+  const panel=document.getElementById('hermesPanel');panel.hidden=!data.configured;
+  if(panel.hidden)return;
+  const policy=data.policy||{};
+  document.getElementById('hermesPolicy').textContent='Autonomous approvals: '+policy.autonomous+' · Omar reply relay: '+(policy.omarReply==='questions'?'questions only':policy.omarReply)+' · Omar’s prompts: '+(policy.hideOmarPrompts?'hidden':'visible')+' · Omar’s dev chats: '+policy.omarDevChats;
+  document.getElementById('hermesCounts').textContent='Creates today: '+data.todayCreates+' / '+policy.createsPerDay+' · Live chats: '+(data.liveChats||[]).length+' / '+policy.liveHermesChats+' · Weekly usage: '+(data.weeklyUsagePct===null?'unknown':Math.round(data.weeklyUsagePct)+'%')+' (stop at '+policy.weeklyUsageStopPct+'%)';
+  function rows(id,items,describe,approvalLink){
+    const list=document.getElementById(id);list.textContent='';
+    for(const item of items){
+      const row=document.createElement('li');row.textContent=describe(item);
+      if(approvalLink){const link=document.createElement('a');link.href='#peerApprovals';link.textContent='Review in Approvals';row.appendChild(document.createTextNode(' · '));row.appendChild(link);}
+      list.appendChild(row);
+    }
+    if(!items.length){const row=document.createElement('li');row.textContent='None';list.appendChild(row);}
+  }
+  rows('hermesChats',data.liveChats||[],item=>item.id+' · '+item.state);
+  rows('hermesApprovals',data.approvals||[],item=>item.id+' · '+item.status,true);
+  rows('hermesQueue',data.queue||[],item=>item.id+' · '+item.status);
+  rows('hermesCalls',(data.calls||[]).slice(-50).reverse(),item=>item.ts+' · '+item.tool+(item.chat?' · '+item.chat:'')+' · '+item.status+(item.basis?' · '+item.basis:'')+' · '+item.ms+' ms'+(item.reason?' · '+item.reason:''));
+  document.getElementById('hermesActivityStatus').textContent='';
+}
+async function loadHermesActivity(){
+  if(document.hidden||hermesActivityLoading)return;
+  hermesActivityLoading=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+  try{const response=await fetch('/api/hermes/activity',{headers:H(),signal:controller.signal,cache:'no-store'});if(!response.ok)throw new Error('activity unavailable');renderHermesActivity(await response.json());}
+  catch(e){document.getElementById('hermesActivityStatus').textContent='Activity unavailable. Retrying…';}
+  finally{clearTimeout(timer);hermesActivityLoading=false;}
+}
+if(document.getElementById('hermesPanel')){
+  setInterval(loadHermesActivity,10000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadHermesActivity();});
+  loadHermesActivity();
+}
+/* --- end Hermes panel (Phase 4b) --- */
 function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const CARD_COLORS=[
   {name:'Teal',hex:'#168C89'}, {name:'Violet',hex:'#8567D3'},
@@ -410,11 +603,6 @@ async function applyUpdate(){
 }
 // prefer the file-based live agents (catches BACKGROUND agents the hook never saw); fall back to hook agents
 function agentsOf(x){ return (x&&x.liveAgents&&x.liveAgents.length)?x.liveAgents:((x&&x.agents)||[]); }
-function displayState(s){ if(!s.state)return 'idle';
-  // don't show "stale" while genuinely busy — but ONLY fresh, file-derived liveAgents count here. The
-  // hook's agents[] can get stuck if a SubagentStop is missed, which would suppress "stale" forever.
-  if(s.state==='running'&&Date.now()-s.lastActivityAt>STALE_MS&&!(s.liveAgents&&s.liveAgents.length))return 'stale';
-  return s.state; }
 function stateClass(state){return ['running','needs_you','idle','stale','ended','dead'].includes(state)?state:'unknown';}
 function setOffline(off){document.getElementById('offlineBanner').style.display=off?'block':'none';document.getElementById('grid').classList.toggle('offline',off);document.getElementById('needsGrid').classList.toggle('offline',off);}
 function ctxClass(pct){ return pct>=WARN?'red':pct>=AMBER?'amber':''; }
@@ -423,28 +611,37 @@ function stateLabel(state){return String(state||'unknown').replace(/_/g,' ').rep
 function plainStateLabel(state){return ({running:'Working',needs_you:'Needs you',idle:'Ready',stale:'Finished',ended:'Finished',dead:'Finished'})[state]||stateLabel(state);}
 function stateLabelHtml(state){return `<span class="nondev-only">${esc(plainStateLabel(state))}</span><span class="dev-only">${esc(stateLabel(state))}</span>`;}
 function resumeHtml(x){const actions=(x&&x.completedActions)||[], state=x&&x._d||x&&x.state;return `<b>While you were away</b><span>Now: ${stateLabelHtml(state)}</span>${actions.length?`<ul>${actions.map(a=>`<li>${esc(a.name)}${a.label?' · '+esc(a.label):''}</li>`).join('')}</ul>`:'<span> · no completed actions yet</span>'}`;}
-function cardHtml(x){const purpose=x.purposeTitle||(x.chat&&x.chat.title)||x.client||'unknown', color=cardColor(x.chatName||(x.chat&&x.chat.name)||x.sessionId||''), state=stateClass(x._d);return `
-    <div class="card ${state==='needs_you'?'needs':state}${x.controlled?' controlled':' resumable'}" tabindex="0" style="--card-accent:${esc(color.hex)}" data-session="${esc(x.sessionId||'')}" data-action="${x.controlled?(x.chat&&x.chat.mediated?'open-chat':'open-panel'):'toggle-resume'}"${x.controlled?` data-chat="${esc(x.chat.name)}"`:''}>
-      <div class="top"><span class="client">${esc(purpose)}</span><span class="badge provider">${esc(providerKey(x))}</span><span class="state pill ${state}">${stateLabelHtml(x._d)}</span>${colorTag(color)}${x.controlled?'<span class="badge dev-only">Controlled</span>':''}${x.chat&&x.chat.profile==='nondev'?'<span class="badge dev-only">Safe</span>':''}${x.chat&&x.chat.promptUndelivered?'<span class="badge" style="background:var(--warn,#c9822b);color:#000" title="The REPL never became ready, so the first prompt was NOT typed. Open the panel and send it by hand.">Prompt not delivered</span>':''}${(x.provider||'claude')!=='claude'&&x.context&&x.context.pct>=WARN?'<span class="badge dev-only">High context</span>':''}</div>
+const resumingNow=new Set(),resumeOpen=new Set();
+async function resumeChats(names){
+  names=names.filter(n=>!resumingNow.has(n)); if(!names.length)return;
+  names.forEach(n=>resumingNow.add(n)); tick();
+  const failed=[];
+  for(let i=0;i<names.length;i++){
+    // One at a time, a few seconds apart: right after a reboot the Mac is already busy.
+    if(i)await new Promise(r=>setTimeout(r,4000));
+    try{const r=await fetch(`/api/chats/${names[i]}/resume`,{method:'POST',headers:H()});if(!r.ok){const j=await r.json().catch(()=>({}));failed.push(names[i]+': '+(j.error||r.status));}}
+    catch(e){failed.push(names[i]+': '+e.message);}
+    resumingNow.delete(names[i]); tick();
+  }
+  if(failed.length)alert('Could not resume:\n'+failed.join('\n'));
+}
+function codexAttention(x){return (x.provider||(x.chat&&x.chat.provider))==='codex'&&x.pending&&x.pending.kind==='attention'&&!(x.pending.options||[]).length;}
+function cardHtml(x){const purpose=ckList.title(x), color=cardColor(x.chatName||(x.chat&&x.chat.name)||x.sessionId||''), state=stateClass(x._d);return `
+    <div class="card ${state==='needs_you'?'needs':state}${x.controlled?' controlled':' resumable'}${!x.controlled&&resumeOpen.has(x.sessionId)?' resume-open':''}" tabindex="0" style="--card-accent:${esc(color.hex)}" data-session="${esc(x.sessionId||'')}" data-action="${x.controlled?(x.chat&&x.chat.mediated?'open-chat':'open-panel'):'toggle-resume'}"${x.controlled?` data-chat="${esc(x.chat.name)}"`:''}>
+      <div class="top"><span class="client">${esc(purpose)}</span><span class="badge provider">${esc(providerName(providerKey(x)))}</span><span class="state pill ${state}">${stateLabelHtml(x._d)}</span>${colorTag(color)}${x.controlled?'<span class="badge dev-only">Controlled</span>':''}${x.chat&&x.chat.profile==='nondev'?'<span class="badge dev-only">Safe</span>':''}${x.chat&&x.chat.promptUndelivered?'<span class="badge" style="background:var(--warn,#c9822b);color:#000" title="The REPL never became ready, so the first prompt was NOT typed. Open the panel and send it by hand.">Prompt not delivered</span>':''}${(x.provider||'claude')!=='claude'&&x.context&&x.context.pct>=WARN?'<span class="badge dev-only">High context</span>':''}</div>
+      ${ckList.canResume(x)?`<button class="approve-btn resume-btn" data-action="resume-chat" data-chat="${esc(x.chat.name)}"${resumingNow.has(x.chat.name)?' disabled':''} title="${x.chat.transcriptPath?'Relaunch this chat and continue its saved conversation':'Relaunch this chat and send its undelivered first prompt'}">${resumingNow.has(x.chat.name)?'Resuming…':'↻ Resume'}</button>`:''}
       ${x.client&&x.client!==purpose?`<div class="row dev-only">${esc(x.client)}</div>`:''}
       ${x.needsYou&&x._d==='needs_you'?`<div class="needs-msg">${esc(x.needsYou.message)}</div>`:''}
-      ${x.pending&&x.controlled?`<div class="approve">${x.pending.title?`<div class="q">${esc(x.pending.title)}</div>`:''}${x.pending.options.map(o=>`<button class="approve-btn" data-action="answer-card" data-chat="${esc(x.chat.name)}" data-key="${esc(o.key)}">${esc(o.label)}</button>`).join('')}</div>`:''}
+      ${codexAttention(x)?'<div class="open-hint">Codex needs attention — open the chat</div>':x.pending&&x.controlled?`<div class="approve">${x.pending.title?`<div class="q">${esc(x.pending.title)}${x.pending.displayCommand?`<pre>${esc(x.pending.displayCommand)}</pre>`:''}</div>`:''}${x.pending.promptId===null?'<div class="open-hint">Open the chat to answer this one</div>':x.pending.options.map(o=>`<button class="approve-btn" data-action="answer-card" data-chat="${esc(x.chat.name)}" data-key="${esc(o.key)}" data-prompt-id="${esc(x.pending.promptId||'')}">${esc(o.label)}</button>`).join('')}</div>`:''}
       ${x.lastPrompt?`<div class="row dev-only">❯ ${esc(x.lastPrompt)}</div>`:''}
       <div class="row dev-only">${esc(x.lastTool||'')}${agentsOf(x).length?` · ${agentsOf(x).length} agent${agentsOf(x).length>1?'s':''}`:''} · ${ago(x.lastActivityAt)}${x.model?' · '+esc(String(x.model).replace('claude-','')):''}</div>
       ${agentsOf(x).length?`<div class="agents dev-only">${agentsOf(x).map(a=>`<div class="agrow">↳ ${esc(a.type||'agent')}${a.desc?' · '+esc(a.desc):''} · <span class="run">running</span></div>`).join('')}</div>`:''}
       <div class="row dev-only" title="${esc(x.cwd||'')}">${esc(x.cwd||'')}</div>
       ${ctxHtml(x.context)}
-      ${x.controlled?'':`<div class="resume-card">${resumeHtml(x)}</div>`}
+      ${x.controlled?'':`<div class="view-only">${ckList.VIEW_ONLY}</div><div class="resume-card">${resumeHtml(x)}</div>`}
     </div>`;}
 function providerKey(x){const p=(x&&x.provider)||'claude';return p==='agy'?'antigravity':p;}
 function providerName(p){return ({claude:'Claude',codex:'Codex',ollama:'Ollama',antigravity:'Antigravity'})[p]||p;}
-function groupedCardsHtml(cards){
-  const order=['claude','codex','ollama','antigravity'];
-  const present=order.filter(p=>cards.some(c=>providerKey(c)===p));
-  if(present.length<=1)return cards.map(cardHtml).join('');
-  return present.map(p=>`<div class="provider-group" data-provider="${p}"><span class="badge provider">${providerName(p)}</span></div>`+cards.filter(c=>providerKey(c)===p).map(cardHtml).join('')).join('');
-}
-
 function taskHtml(task){return `<div class="task-card ${task.stale?'stale':''}">
   <div class="task-copy"><div class="task-title">${esc(task.task||'Untitled task')}</div><div class="task-meta">${esc(task.agent||'session task')} · ${esc(task.relativeTime||'')}</div></div>
   <div class="task-actions"><button data-action="task-done" data-task-key="${esc(task.key)}">✓ done</button><button class="abandon" data-action="task-abandon" data-task-key="${esc(task.key)}">abandon</button></div>
@@ -510,7 +707,21 @@ async function updateTasks(keys,status){
   if(r.ok)tick();
 }
 
-function tick(){ setClock(); if(tickInFlight)return; tickInFlight=true; const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000), signal=controller.signal; if(TOKEN)loadDispatch(signal); Promise.all([
+// A re-render between press and release would swallow the click, so it waits for the next poll.
+let pressedAt=0;
+document.addEventListener('pointerdown',()=>{pressedAt=Date.now();},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,()=>{pressedAt=0;},true);
+function paintCards(id,html){
+  const el=document.getElementById(id);if(el._html===html||Date.now()-pressedAt<1500)return;
+  const key=node=>node.tagName+JSON.stringify([node.dataset,node.closest('.card,details')?.dataset]),active=document.activeElement,held=active&&active!==el&&el.contains?.(active)?key(active):null;
+  el.innerHTML=el._html=html;
+  if(held)[...el.querySelectorAll('[tabindex],button,summary')].find(node=>key(node)===held)?.focus({preventScroll:true});
+}
+
+let tickN=0;
+/* Throttled, never skipped: tick also drives the needs-you beep + "(n)" tab title, which matter MOST in a background tab.
+   Hidden tab: every 3rd tick (~6s). Terminal focused: every other tick (~4s) so the screen poll isn't competing. */
+async function tick(){ setClock(); tickN++; if(document.hidden&&tickN%3)return; if(!document.hidden&&document.activeElement===document.getElementById('screen')&&tickN%2)return; /* ---- Phase 3b fleet ---- */ await fleetEnsureToken();await fleetDiscover();if(fleetPeers.length){fleetTick();return;} /* ---- end Phase 3b fleet ---- */ loadPeerApprovals(); if(fleetBusy)return; if(tickInFlight)return; tickInFlight=true; const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000), signal=controller.signal; if(TOKEN)loadDispatch(signal); Promise.all([
   fetch('/api/sessions',{signal}).then(r=>r.json()),
   TOKEN?fetch('/api/chats',{headers:H(),signal}).then(r=>r.json()):Promise.resolve([]),
   fetch('/api/usage',{signal}).then(r=>r.json()).catch(()=>({})),
@@ -519,7 +730,10 @@ function tick(){ setClock(); if(tickInFlight)return; tickInFlight=true; const co
   fetch('/api/events',{signal}).then(r=>r.json()).catch(()=>({tasks:[]})),
   fetch('/api/duplicates',{signal}).then(r=>r.json()).catch(()=>({pairs:[]})),
   fetch('/api/notify',{signal}).then(r=>r.json()).catch(()=>({enabled:false,idleReason:'unavailable'})),
-]).then(([sessions,chats,usage,watchers,workers,eventData,duplicates,notify])=>{
+]).then(data=>renderPoll(...data)).catch(()=>{ failCount++; if(failCount>=3)setOffline(true); }).finally(()=>{clearTimeout(timeout);tickInFlight=false;});}
+
+// One rendering path preserves desktop polling effects in both local and fleet mode.
+function renderPoll(sessions,chats,usage,watchers,workers,eventData,duplicates,notify,fleet=false){
   failCount=0; setOffline(false); chatsCache=chats;
   if(openChat&&panelSwitchFor!==openChat+'|'+openChatProvider())syncPanelModelSwitch(); // provider now known/changed
   renderTasks(eventData&&eventData.tasks);
@@ -531,48 +745,31 @@ function tick(){ setClock(); if(tickInFlight)return; tickInFlight=true; const co
   renderWatchers(watchers);
   cwds=new Set(sessions.map(s=>s.cwd).filter(Boolean));
   document.getElementById('cwdList').innerHTML=[...cwds].map(c=>`<option value="${esc(c)}">`).join('');
-  const claimed=new Set(), cards=[];
-  for(const c of chats){
-    // Prefer EXACT identity: CK_CHAT marker -> session.chatName. Among same-chatName sessions pick a
-    // LIVE one / the newest, so a lingering ended instance (a restart, or same-title slug reuse within
-    // the 1h ended-retention window) can't claim the card with stale state + the wrong transcript. Fall
-    // back to the legacy cwd+time heuristic only for chats started before the marker existed.
-    const named=sessions.filter(s=>s.chatName&&s.chatName===c.name&&!claimed.has(s.sessionId))
-      .sort((a,b)=>((a.state==='ended')-(b.state==='ended'))||((b.lastActivityAt||0)-(a.lastActivityAt||0)));
-    const codexMatch=c.provider==='codex'&&sessions.find(s=>!s.chatName&&s.provider==='codex'&&s.cwd===c.cwd&&!claimed.has(s.sessionId));
-    const ollamaMatch=c.provider==='ollama'&&c.alive&&sessions.find(s=>s.provider==='ollama'&&s.context&&s.context.model===c.model&&!claimed.has(s.sessionId));
-    const unclaimedAgy=sessions.filter(s=>s.provider==='antigravity'&&!claimed.has(s.sessionId));
-    const agyMatch=c.provider==='agy'&&(unclaimedAgy.find(s=>s.cwd&&(s.cwd===c.cwd||s.cwd===(c.requestedCwd||c.cwd)))||(c.alive&&unclaimedAgy.length===1&&!chats.some(other=>other!==c&&other.provider==='agy'&&other.alive)&&unclaimedAgy[0]));
-    const legacyMatch=(!c.provider||c.provider==='claude')&&sessions.find(s=>!s.chatName&&(s.provider||'claude')==='claude'&&s.cwd===c.cwd&&Math.abs((s.startedAt||0)-c.createdAt)<180000&&!claimed.has(s.sessionId));
-    const m=named[0]||codexMatch||ollamaMatch||agyMatch||legacyMatch;
-    if(m)claimed.add(m.sessionId); const s=m||{};
-    cards.push({controlled:true,chat:c,sessionId:s.sessionId,provider:s.provider||c.provider||'claude',client:c.title,purposeTitle:s.purposeTitle,purposeSource:s.purposeSource,state:c.alive?(s.state||'running'):'dead',needsYou:s.needsYou,pending:s.pending,lastPrompt:s.lastPrompt,lastTool:s.lastTool,subagents:s.subagents,agents:s.agents,liveAgents:s.liveAgents,lastActivityAt:s.lastActivityAt||c.createdAt,model:c.model,cwd:c.requestedCwd||c.cwd,context:s.context,transcriptPath:s.transcriptPath,completedActions:s.completedActions||[]});
-  }
-  for(const s of sessions){ if(claimed.has(s.sessionId))continue;
-    // a lingering monitored session that belongs to a live controlled chat is already represented by
-    // that chat's card — never render it as a second (non-clickable) card.
-    if(s.chatName&&chats.some(c=>c.name===s.chatName))continue;
-    cards.push({controlled:false,...s}); }
+  // Without peers this device is the only host; its rows carry no host name.
+  if(!fleet){fleetHosts=[{local:true,status:'online'}];fleetCards=ckList.build({sessions,chats});}
+  const cards=fleetCards;
   const order={needs_you:0,stale:1,running:2,idle:3,dead:4,ended:5};
-  cards.forEach(x=>x._d=x.controlled&&x.state==='dead'?'dead':displayState(x));
   cards.sort((a,b)=>((order[a._d]??3)-(order[b._d]??3))||((b.context?b.context.pct:0)-(a.context?a.context.pct:0))||(b.lastActivityAt-a.lastActivityAt));
-  const needsNow=new Set(cards.filter(x=>x._d==='needs_you').map(x=>x.controlled?x.chat.name:x.sessionId));
+  const {needs:needsCards}=ckList.group(cards),otherCards=cards.filter(x=>!needsCards.includes(x));
+  const needsNow=new Set(needsCards.map(x=>JSON.stringify([fleetLocal(x)?null:x.host,x.controlled?'chat':'session',x.controlled?x.chat.name:x.sessionId])));
   for(const id of needsNow)if(!prevNeeds.has(id)){beep();break;} prevNeeds=needsNow;
   const n=needsNow.size;
-  const focused=cards.find(x=>openChat&&x.controlled&&x.chat.name===openChat), purpose=focused&&(focused.purposeTitle||focused.chat.title);
+  const focused=cards.find(x=>openChat&&x.controlled&&fleetLocal(x)&&x.chat.name===openChat), purpose=focused&&ckList.title(focused);
   document.title=purpose?purpose+' · Falaq':(n?`(${n}) `:'')+'Falaq Mission Control';
   document.getElementById('empty').hidden=cards.length>0;
-  lastCards=cards;
-  renderWorkers(workers&&workers.codex, cards);
-  const needsCards=cards.filter(x=>x._d==='needs_you'), otherCards=cards.filter(x=>x._d!=='needs_you');
+  lastCards=cards.filter(fleetLocal);
+  renderWorkers(workers&&workers.codex, lastCards);
   document.getElementById('heroTitle').textContent=n?`${n} session${n===1?' needs':'s need'} you`:'All clear';
   document.getElementById('heroLede').textContent=n?`${otherCards.length} more session${otherCards.length===1?' is':'s are'} running on their own.`:'No sessions need a decision right now.';
-  document.getElementById('needsGrid').innerHTML=groupedCardsHtml(needsCards);
+  paintCards('needsGrid',needsCards.map(c=>fleetCardHtml(c,true)).join(''));
   document.getElementById('runningCount').textContent=`${otherCards.length} session${otherCards.length===1?'':'s'}`;
-  document.getElementById('grid').innerHTML=groupedCardsHtml(otherCards);
+  fleetRenderGroups();
+  const resumable=lastCards.filter(ckList.canResume), ra=document.getElementById('resumeAll');
+  ra.hidden=resumable.length<2; ra.textContent=`↻ Resume all (${resumable.length})`; ra.dataset.chats=resumable.map(x=>x.chat.name).join(',');
   document.getElementById('grid').classList.toggle('active-only',activeOnly);
   document.getElementById('needsGrid').classList.toggle('active-only',activeOnly);
-}).catch(()=>{ failCount++; if(failCount>=3)setOffline(true); }).finally(()=>{clearTimeout(timeout);tickInFlight=false;});}
+  syncPanelComposer();
+}
 
 function renderStrip(sessions,chats,usage){
   const b=usage&&usage.block, w=usage&&usage.week;
@@ -690,7 +887,7 @@ let newChatDefaults=null;
    DOM through esc(). An empty efforts list means effort does not apply (agy/ollama): the select shows
    a disabled "n/a" and sends 'medium', which the server ignores for those providers. */
 const FALLBACK_MODEL_CATALOG={
-  claude:{models:[{id:'fable',label:'Fable 5 (max quality)'},{id:'opus',label:'Opus 5'},{id:'sonnet',label:'Sonnet 5'},{id:'haiku',label:'Haiku 4.5 (fast)'}],default:'sonnet',efforts:['low','medium','high','xhigh','max']},
+  claude:{models:[{id:'fable',label:'Fable 5 (max quality)'},{id:'opus',label:'Opus 5'},{id:'sonnet',label:'Sonnet 5'},{id:'haiku',label:'Haiku 4.5 (fast)'}],default:'opus',efforts:['low','medium','high','xhigh','max']},
   codex:{models:[{id:'gpt-6-astra',label:'GPT-6 Astra'}],default:'gpt-6-astra',efforts:['low','medium','high','xhigh','max','ultra']},
   ollama:{models:[{id:'qwen2.5-coder:32b',label:'Qwen 2.5 Coder 32B'},{id:'qwen2.5-coder:7b',label:'Qwen 2.5 Coder 7B'}],default:'qwen2.5-coder:32b',efforts:[]},
   agy:{models:[{id:'antigravity',label:"Default (agy's choice)"}],default:'antigravity',efforts:[]}
@@ -736,6 +933,7 @@ function setNewChatProvider(provider,model){
   if(isCodex||isOllama||isAgy)safe.checked=false;
   safe.disabled=isCodex||isOllama||isAgy;
 }
+function savedModel(p){const d=newChatDefaults||{};return (d.provider||'claude')===p?d.model:undefined;}
 function applyNewChatDefaults(){
   const d=newChatDefaults||{};
   setNewChatProvider(d.provider||'claude',d.model);
@@ -743,30 +941,29 @@ function applyNewChatDefaults(){
   document.getElementById('mUltra').checked=!!d.ultracode;
   const safe=document.getElementById('mSafe'); if(safe)safe.checked=false; // never sticky across opens; Safe mode is a deliberate per-chat choice
 }
-let newChatTouched=false; // user changed a pick since the modal opened
+let newChatTouched=false,newChatModelPicked=false; // user changed any pick / the model since the modal opened
 function modalOpen(){return document.getElementById('modalOverlay').classList.contains('open');}
-// Re-render with fresh catalog data; an open modal keeps the user's current picks when still listed.
-// While open and untouched, the saved new-chat default wins once the fresh catalog lists it (it may
-// have been missing from the fallback list the modal opened with); otherwise keep the current picks.
+// Re-render with fresh catalog data. In an open modal a model the user picked stays while listed, else the
+// remembered one or the catalog default; the saved effort is re-applied only while nothing was touched,
+// because the built-in list the modal opened with may not have offered it.
 function onModelsLoaded(){
   if(modalOpen()){
     const p=document.getElementById('mProvider').value,d=newChatDefaults||{},effort=document.getElementById('mEffort').value;
-    const useSaved=!newChatTouched&&!!d.model&&(d.provider||'claude')===p&&providerCatalog(p).models.some(m=>m&&m.id===d.model);
-    setNewChatProvider(p,useSaved?d.model:document.getElementById('mModel').value);
-    setModelEfforts(document.getElementById('mEffort'),p,document.getElementById('mModel').value,useSaved&&d.effort?d.effort:effort);
+    setNewChatProvider(p,newChatModelPicked?document.getElementById('mModel').value:savedModel(p));
+    setModelEfforts(document.getElementById('mEffort'),p,document.getElementById('mModel').value,!newChatTouched&&d.effort?d.effort:effort);
   }
   else applyNewChatDefaults();
   if(openChat)syncPanelModelSwitch();
 }
-document.getElementById('mProvider').addEventListener('change',e=>{newChatTouched=true;setNewChatProvider(e.target.value);});
-document.getElementById('mModel').addEventListener('change',e=>{newChatTouched=true;setModelEfforts(document.getElementById('mEffort'),document.getElementById('mProvider').value,e.target.value);});
+document.getElementById('mProvider').addEventListener('change',e=>{newChatTouched=true;newChatModelPicked=false;setNewChatProvider(e.target.value,savedModel(e.target.value));});
+document.getElementById('mModel').addEventListener('change',e=>{newChatTouched=true;newChatModelPicked=true;setModelEfforts(document.getElementById('mEffort'),document.getElementById('mProvider').value,e.target.value);});
 document.getElementById('mEffort').addEventListener('change',()=>{newChatTouched=true;});
 applyNewChatDefaults();
 loadModels();
 setInterval(()=>{if(document.visibilityState==='visible')loadModels();},300000);
 fetch('/api/new-chat-defaults').then(r=>r.json()).then(d=>{newChatDefaults=d;applyNewChatDefaults();}).catch(()=>{});
 let creatingChat=false;
-function openModal(){newChatTouched=false;applyNewChatDefaults();document.getElementById('modalOverlay').classList.add('open');loadModels();}
+function openModal(){newChatModelPicked=false;newChatTouched=false;applyNewChatDefaults();document.getElementById('modalOverlay').classList.add('open');loadModels();}
 function closeModal(){
   document.getElementById('modalOverlay').classList.remove('open');
   const button=document.getElementById('mCreate'); button.disabled=false; button.textContent='Start chat';
@@ -787,34 +984,92 @@ async function createChat(){
   }
 }
 /* panel */
-let screenTimer=null, panelMode='live', lastTx=null, panelRequest=null;
-function cancelPanelRefresh(){if(panelRequest)panelRequest.abort();panelRequest=null;}
-function openPanel(name,provider){ cancelPanelRefresh(); openChat=name; if(provider)panelProviderHint[name]=provider; panelMode='live'; lastTx=null; lastScreen=null; const c=chatsCache.find(x=>x.name===name), card=lastCards&&lastCards.find(x=>x.controlled&&x.chat.name===name), purpose=card&&(card.purposeTitle||card.chat.title); document.getElementById('pTitle').textContent=purpose||(c?c.title:name); document.title=(purpose||(c&&c.title)||name)+' · Falaq'; document.getElementById('pAttach').textContent='tmux attach -t '+name; const p=document.getElementById('panel'); restorePanelWidth(); p.classList.remove('full'); p.classList.add('open'); setViewBtn(); syncPanelModelSwitch(); refreshPanel(); clearInterval(screenTimer); screenTimer=setInterval(refreshPanel,1000); }
-function closePanel(){ cancelPanelRefresh(); openChat=null; panelMode='live'; const p=document.getElementById('panel'); p.classList.remove('open','full'); clearInterval(screenTimer); }
+let screenTimer=null, panelMode='live', lastTx=null, panelRequest=null, refreshPending=false, panelFiles=false, panelFilesAt=0;
+function panelTranscript(chat){const card=lastCards&&lastCards.find(x=>x.controlled&&x.chat.name===chat);return (card&&card.transcriptPath)||'';}
+function panelFileUrl(file,download){return `/api/chats/${encodeURIComponent(openChat)}/file?path=${encodeURIComponent(panelTranscript(openChat))}&file=${encodeURIComponent(file.path)}${download?'&download=1':''}`;}
+const panelFilesView=ckFiles.create({listUrl:()=>openChat&&panelTranscript(openChat)?`/api/chats/${encodeURIComponent(openChat)}/files?path=${encodeURIComponent(panelTranscript(openChat))}`:'',fileUrl:panelFileUrl,headers:H,markdown:text=>{try{return window.ckMd&&typeof window.ckMd.render==='function'?window.ckMd.render(text):esc(text).replace(/\n/g,'<br>');}catch(e){return esc(text).replace(/\n/g,'<br>');}},onChange:files=>{
+  document.getElementById('pFilesCount').textContent=files.length;document.getElementById('pFilesBtn').setAttribute('aria-label','Files, '+files.length);document.getElementById('pFiles').innerHTML=panelFilesView.listHTML();}});
+async function refreshPanelFiles(){const now=Date.now();if(now-panelFilesAt<(panelFiles?1500:5000))return;panelFilesAt=now;try{await panelFilesView.refresh();}catch(e){}}
+function setPanelFiles(on){panelFiles=on;const b=document.getElementById('pFilesBtn');b.classList.toggle('on',on);b.setAttribute('aria-expanded',String(on));document.getElementById('panel').classList.toggle('files',on);if(on){panelFilesAt=0;refreshPanel();}}
+document.getElementById('pFiles').addEventListener('click',e=>panelFilesView.handleClick(e));
+function cancelPanelRefresh(){if(panelRequest)panelRequest.abort();panelRequest=null;refreshPending=false;}
+function openPanel(name,provider){ if(fleetPanelCard)fleetClosePanel(); cancelPanelRefresh(); clearKeyQueue(); openChat=name; panelSeen=false; panelSignedOut=''; document.getElementById('screen').textContent=''; const input=document.getElementById('pInput'); input.value=panelDrafts.get('/'+name)||''; input.dataset.draft='/'+name; document.getElementById('pNotice').textContent=''; if(provider)panelProviderHint[name]=provider; panelMode='live'; lastTx=null; lastScreen=null; panelFilesView.close(); panelFilesView.set([]); panelFilesAt=0; setPanelFiles(false); const c=chatsCache.find(x=>x.name===name), card=lastCards&&lastCards.find(x=>x.controlled&&x.chat.name===name), purpose=card&&ckList.title(card); document.getElementById('pTitle').textContent=purpose||(c?c.title:name); document.title=(purpose||(c&&c.title)||name)+' · Falaq'; document.getElementById('pAttach').textContent='tmux attach -t '+name; const p=document.getElementById('panel'); restorePanelWidth(); p.classList.remove('full'); p.classList.add('open'); setViewBtn(); syncPanelModelSwitch(); refreshPanel(); clearInterval(screenTimer); screenTimer=setInterval(refreshPanel,1000); syncPanelComposer(); panelViewport(); growComposer(input); focusComposer(input); }
+function closePanel(){ cancelPanelRefresh(); clearKeyQueue(); openChat=null; panelMode='live'; panelFilesView.close(); setPanelFiles(false); const p=document.getElementById('panel'); p.classList.remove('open','full'); clearInterval(screenTimer); }
+// ---- Message box (local panel and another Mac's panel) ----
+const panelDrafts=new Map(); // "<host>/<chat>" -> unsent text; survives closing or switching panels
+let panelSeen=false,panelSignedOut='',panelSending=false;
+// Touch keeps the keyboard down until the box is tapped.
+function focusComposer(input){if(matchMedia('(pointer:fine)').matches&&!input.closest('[hidden]'))input.focus({preventScroll:true});}
+function setComposerState(noteId,composerId,ended,resume,signedOut){
+  const note=document.getElementById(noteId),composer=document.getElementById(composerId);if(!note||!composer)return;
+  const html=ended?`<span>This chat has ended.</span>${resume}`:signedOut?`<span>${esc(signedOut)}</span>`:'';
+  if(note._html!==html)note.innerHTML=note._html=html;
+  note.hidden=!html;composer.hidden=ended;composer.closest('.panel')?.classList.toggle('ended',ended);
+}
+function syncPanelComposer(){
+  if(!openChat)return;
+  const card=lastCards&&lastCards.find(x=>x.controlled&&x.chat.name===openChat),busy=resumingNow.has(openChat);
+  if(card)panelSeen=true;
+  // A chat created a moment ago is not in the list yet; one that was listed and is gone has ended.
+  const ended=card?ckList.ended(card):panelSeen,resume=ckList.canResume(card)?`<button class="act" data-action="resume-chat" data-chat="${esc(openChat)}"${busy?' disabled':''}>${busy?'Resuming…':'↻ Resume'}</button>`:'';
+  setComposerState('pNote','pComposer',ended,resume+`<a href="/chat?name=${encodeURIComponent(openChat)}">Read the conversation ›</a>`,card&&providerKey(card)!=='claude'?'':panelSignedOut);
+}
+async function sendPanelMessage(){
+  const name=openChat,input=document.getElementById('pInput'),button=document.getElementById('pSend'),notice=document.getElementById('pNotice'),draft=input.value;
+  if(!name||panelSending||!draft.trim())return;
+  panelSending=true;button.disabled=true;notice.textContent='Sending…';let message='Sent';
+  try{
+    const r=await fetch(`/api/chats/${encodeURIComponent(name)}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:draft.trim(),queue:true}),signal:AbortSignal.timeout(15000)}),body=await r.json().catch(()=>({}));
+    if(!r.ok)message=errorText(r.status===504?'504':body.error||'Could not send message.',{detail:body.detail,state:body.state});
+    else{if(panelDrafts.get('/'+name)===draft)panelDrafts.delete('/'+name);if(openChat===name&&input.value===draft){input.value='';growComposer(input);}}
+  }catch(e){message=errorText('504');}
+  finally{panelSending=false;button.disabled=false;if(openChat===name){notice.textContent=message;kickScreen();}else if(message!=='Sent')approvalToast(message);}
+}
+function growComposer(input){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,132)+'px';}
+document.getElementById('pComposer').addEventListener('submit',e=>{e.preventDefault();sendPanelMessage();});
+document.addEventListener('input',e=>{const key=e.target.dataset?.draft;if(!key)return;panelDrafts.set(key,e.target.value);growComposer(e.target);});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.shiftKey||e.isComposing||!e.target.dataset?.draft)return;
+  e.preventDefault();e.target.closest('.panel-composer').querySelector('button').click();
+});
+// The iOS keyboard covers a fixed panel unless the panel follows the visual viewport.
+function panelViewport(){
+  const viewport=window.visualViewport;if(!viewport||!matchMedia('(pointer:coarse)').matches)return;
+  for(const panel of document.querySelectorAll('.panel.open'))Object.assign(panel.style,{top:viewport.offsetTop+'px',bottom:'auto',height:viewport.height+'px'});
+}
+for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,panelViewport);
+// ---- end message box ----
 function setViewBtn(){ const b=document.getElementById('pView'); if(!b)return; const full=panelMode==='full'; b.textContent=full?'🖥 Live':'📜 Full log'; b.classList.toggle('on',full); }
-function toggleView(){ if(panelMode!=='full'&&!document.documentElement.classList.contains('dev'))return; panelMode=panelMode==='full'?'live':'full'; lastTx=null; document.getElementById('panel').classList.toggle('full',panelMode==='full'); setViewBtn(); refreshPanel(); }
+function toggleView(){ if(panelMode!=='full'&&!document.documentElement.classList.contains('dev'))return; setPanelFiles(false); panelMode=panelMode==='full'?'live':'full'; lastTx=null; document.getElementById('panel').classList.toggle('full',panelMode==='full'); setViewBtn(); refreshPanel(); }
 // Replace <pre> content while keeping the reader's place: jump to bottom only if they were pinned there,
 // otherwise hold the previous scroll position (setting textContent would reset it to 0).
 function applyPre(el,text){ if(!el)return; if(el.clientHeight===0){el.textContent=text;return;} /* hidden (mode switch): set, don't compute scroll on a 0-height node */ const atBottom=el.scrollTop+el.clientHeight>=el.scrollHeight-40; const prev=el.scrollTop; el.textContent=text; el.scrollTop=atBottom?el.scrollHeight:prev; }
-async function refreshPanel(){ if(!openChat||panelRequest)return; const chat=openChat, controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000); panelRequest=controller;
-  try{if(panelMode==='full')await refreshTranscript(controller.signal,chat); else await refreshScreen(controller.signal,chat);
+async function refreshPanel(){ if(!openChat)return; if(panelRequest){refreshPending=true;return;} const chat=openChat, controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000); panelRequest=controller;
+  try{if(panelFiles)await refreshPanelFiles(); else if(panelMode==='full')await refreshTranscript(controller.signal,chat); else await refreshScreen(controller.signal,chat);
+    if(!panelFiles)refreshPanelFiles();
     if(openChat!==chat)return;
     const card=lastCards&&lastCards.find(x=>x.controlled&&x.chat.name===chat);
     document.getElementById('pCtx').innerHTML=card&&card.context?ctxHtml(card.context):'';
     document.getElementById('pResume').innerHTML=resumeHtml(card||{});
-  }finally{clearTimeout(timeout);if(panelRequest===controller)panelRequest=null;}
+  }finally{clearTimeout(timeout);if(panelRequest===controller)panelRequest=null; if(refreshPending&&!panelRequest){refreshPending=false; if(openChat)refreshPanel();}}
 }
 let lastScreen=null;
+function hostName(){return fleetHosts.find(h=>h.local)?.alias||'this Mac';}
 function caretNode(){ const c=document.createElement('span'); c.className='tcaret'; c.setAttribute('aria-hidden','true'); return c; }
 // True while the user has a live (non-collapsed) selection inside #screen — pause repaint so highlight+copy survives.
 function screenSelecting(){ const s=window.getSelection&&window.getSelection(); if(!s||s.isCollapsed||!s.rangeCount)return false; const el=document.getElementById('screen'); return !!(el&&el.contains(s.getRangeAt(0).commonAncestorContainer)); }
 async function refreshScreen(signal,chat=openChat){ if(!chat)return;
   if(screenSelecting())return; // don't wipe an in-progress selection (select-to-copy)
   try{
-    const [raw,cur]=await Promise.all([
-      fetch(`/api/chats/${chat}/screen`,{headers:H(),signal}).then(r=>r.text()),
-      fetch(`/api/chats/${chat}/cursor`,{headers:H(),signal}).then(r=>r.text()).catch(()=>'')
-    ]);
+    let raw,cur='';
+    const fr=await fetch(`/api/chats/${chat}/frame`,{headers:H(),signal});
+    if(fr.ok){const j=await fr.json(); raw=String(j.screen||''); cur=String(j.cursor||'');}
+    else if(fr.status===404){ // older server: legacy two-fetch path
+      [raw,cur]=await Promise.all([
+        fetch(`/api/chats/${chat}/screen`,{headers:H(),signal}).then(r=>r.text()),
+        fetch(`/api/chats/${chat}/cursor`,{headers:H(),signal}).then(r=>r.text()).catch(()=>'')
+      ]);
+    } else return;
     if(openChat!==chat)return;
     const clean=raw.replace(/\x1b\[[0-9;]*m/g,'');           // strip SGR colors; KEEP rows (cursor math needs them)
     const m=/^(\d+)\s+(\d+)\s+(\d+)/.exec(cur||'');           // "cy cx paneH"
@@ -822,6 +1077,7 @@ async function refreshScreen(signal,chat=openChat){ if(!chat)return;
     const sig=clean+'\0'+cy+','+cx;                       // include cursor so the caret repaints when it moves
     if(sig===lastScreen)return; lastScreen=sig;
     renderScreen(document.getElementById('screen'),clean,cy,cx,paneH);
+    panelSignedOut=ckList.signedOutNote(clean,hostName());syncPanelComposer();
   }catch(e){}
 }
 // Render the captured pane with a REAL caret at tmux's cursor (cy,cx). Built from DOM text nodes + one caret span,
@@ -859,13 +1115,13 @@ async function refreshTranscript(signal,chat=openChat){ if(!chat)return; const e
     if(first)requestAnimationFrame(()=>{el.scrollTop=el.scrollHeight;}); }catch(e){} // on open, land on the most-recent activity (deterministic, past any layout race)
 }
 let lastCards=null;
-async function answerCard(name,key){
-  try{ await fetch(`/api/chats/${name}/keys`,{method:'POST',headers:H(),body:JSON.stringify({key})}); }catch(e){}
-  // the poll loop refreshes within ~1-2s; nudge sooner if a manual refresh fn exists
+async function answerCard(name,key,promptId){
+  try{const response=await fetch(`/api/chats/${encodeURIComponent(name)}/approve`,{method:'POST',headers:H(),body:JSON.stringify({choice:key,promptId})});if(!response.ok){const result=await response.json();if(response.status===409&&result.error==='prompt changed'){approvalToast('Prompt changed — refreshed');tick();return;}throw new Error(result.error==='prompt not bindable'?'Open the chat to answer this one':result.error||'Could not send the answer.');}}catch(e){alert(e.message||'Could not send the answer.');}
+  tick();
 }
 async function wrapSave(){ if(!openChat||!confirm('Inject the session-close protocol into this chat? It will save the session log and give a resume prompt. You then close it.'))return;
   const msg="We're low on context. Follow your session-close protocol now: write the session log / update your task tracker as your setup dictates, then give me the exact resume prompt to continue in a fresh session. Then stop — I'll close this chat.";
-  await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:msg})}); setTimeout(refreshScreen,400);
+  await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:msg,queue:true})}); setTimeout(refreshPanel,400);
 }
 async function killChat(){ if(!openChat||!confirm('Kill this chat session?'))return; await fetch(`/api/chats/${openChat}`,{method:'DELETE',headers:H()}); closePanel(); tick(); }
 function copyAttach(){ navigator.clipboard.writeText('tmux attach -t '+openChat); }
@@ -882,8 +1138,8 @@ function syncPanelModelSwitch(){
   m.innerHTML='<option value="">model…</option>'+modelOptionsHtml('claude'); m.value=''; m.title='Switch model · '+catalogTitle('claude');
   e.innerHTML='<option value="">effort…</option>'+modelEfforts('claude',c&&c.model).map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join(''); e.value='';
 }
-document.getElementById('pModel').addEventListener('change',async e=>{ if(!e.target.value||!openChat||openChatProvider()!=='claude'||!catalogModel('claude',e.target.value))return; await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:'/model '+e.target.value})}); e.target.value=''; setTimeout(refreshScreen,500); });
-document.getElementById('pEffort').addEventListener('change',async e=>{ if(!e.target.value||!openChat||openChatProvider()!=='claude')return; await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:'/effort '+e.target.value})}); e.target.value=''; setTimeout(refreshScreen,500); });
+document.getElementById('pModel').addEventListener('change',async e=>{ if(!e.target.value||!openChat||openChatProvider()!=='claude'||!catalogModel('claude',e.target.value))return; await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:'/model '+e.target.value,queue:true})}); e.target.value=''; setTimeout(refreshPanel,500); });
+document.getElementById('pEffort').addEventListener('change',async e=>{ if(!e.target.value||!openChat||openChatProvider()!=='claude')return; await fetch(`/api/chats/${openChat}/input`,{method:'POST',headers:H(),body:JSON.stringify({text:'/effort '+e.target.value,queue:true})}); e.target.value=''; setTimeout(refreshPanel,500); });
 
 /* Stage 1 interactions: persistent terminal zoom and drag-to-resize. */
 let termSize=14;
@@ -917,19 +1173,22 @@ function restorePanelWidth(){
 })();
 
 const ACTIONS={
+  'peer-approval':el=>decidePeerApproval(el),
   'open-modal':()=>openModal(), 'close-modal':()=>closeModal(), 'create-chat':()=>createChat(),
-  'toggle-view':()=>toggleView(), 'wrap-save':()=>wrapSave(), 'kill-chat':()=>killChat(),
+  'toggle-view':()=>toggleView(), 'toggle-files':()=>setPanelFiles(!panelFiles), 'wrap-save':()=>wrapSave(), 'kill-chat':()=>killChat(),
   'close-panel':()=>closePanel(), 'copy-attach':()=>copyAttach(), 'refresh-models':el=>refreshModels(el),
   'open-panel':el=>openPanel(el.dataset.chat),
   'open-chat':el=>location='/chat?name='+encodeURIComponent(el.dataset.chat),
-  'answer-card':(el,e)=>{e.stopPropagation();answerCard(el.dataset.chat,el.dataset.key);},
+  'answer-card':(el,e)=>{e.stopPropagation();answerCard(el.dataset.chat,el.dataset.key,el.dataset.promptId);},
+  'resume-chat':(el,e)=>{e.stopPropagation();resumeChats([el.dataset.chat]);},
+  'resume-all':el=>{const n=(el.dataset.chats||'').split(',').filter(Boolean);if(n.length&&confirm(`Resume ${n.length} stopped chats? They relaunch one at a time and continue where they left off.`))resumeChats(n);},
   'task-done':el=>updateTasks([el.dataset.taskKey],'completed'),
   'task-abandon':el=>updateTasks([el.dataset.taskKey],'abandoned'),
   'toggle-stale-tasks':()=>{staleTasksOpen=!staleTasksOpen;renderTasks(taskCache);},
   'clear-stale-tasks':()=>updateTasks(taskCache.filter(t=>t.displayState==='stale').map(t=>t.key),'abandoned'),
   'dismiss-duplicate':()=>dismissDuplicate(), 'open-duplicates':()=>openDuplicates(), 'save-kill-duplicate':el=>saveKillDuplicate(el),
-  'toggle-resume':(el,e)=>{e.stopPropagation();el.classList.toggle('resume-open');},
-  'toggle-active-filter':()=>{activeOnly=!activeOnly;for(const id of ['grid','needsGrid'])document.getElementById(id).classList.toggle('active-only',activeOnly);const b=document.querySelector('[data-action="toggle-active-filter"]');b?.classList.toggle('active',activeOnly);b?.setAttribute('aria-pressed',String(activeOnly));},
+  'toggle-resume':(el,e)=>{e.stopPropagation();resumeOpen[el.classList.toggle('resume-open')?'add':'delete'](el.dataset.session);},
+  'toggle-active-filter':()=>{activeOnly=!activeOnly;fleetRenderGroups();for(const id of ['grid','needsGrid'])document.getElementById(id).classList.toggle('active-only',activeOnly);const b=document.querySelector('[data-action="toggle-active-filter"]');b?.classList.toggle('active',activeOnly);b?.setAttribute('aria-pressed',String(activeOnly));},
   'term-zoom-out':()=>setTermSize(termSize-1), 'term-zoom-in':()=>setTermSize(termSize+1),
   'dispatch-kill':()=>killDispatch(),
   'apply-update':()=>applyUpdate(), 'check-update':()=>checkUpdate(),
@@ -940,9 +1199,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
-  const card=e.target.closest('.card[data-action]');
+  const card=e.target.closest('.card[data-action],.card[data-fleet-action]');
   if(!card||e.target!==card)return;
   e.preventDefault();
+  if(card.dataset.fleetAction){card.click();return;}
   ACTIONS[card.dataset.action]?.(card,e);
 });
 document.addEventListener('change',e=>{
@@ -966,7 +1226,19 @@ function keyToSpec(e){
   if(e.key.length===1) return {t:'text',v:e.key}; // plain printable (shift already in e.key)
   return null; // standalone Shift/Ctrl/Alt/Meta/CapsLock/etc.
 }
-async function postTerm(spec){ if(!openChat)return; try{ await fetch(`/api/chats/${openChat}/term`,{method:'POST',headers:H(),body:JSON.stringify(spec)}); }catch(e){} }
+async function postTerm(spec,chat=openChat){ if(!chat)return; const c=new AbortController(), t=setTimeout(()=>c.abort(),5000); try{ await fetch(`/api/chats/${chat}/term`,{method:'POST',headers:H(),body:JSON.stringify(spec),signal:c.signal}); }catch(e){}finally{clearTimeout(t);} } /* bounded: a hung POST can't freeze typing; the server chains sends per chat, so order holds even after an abort */
+// Key queue: coalesces consecutive text, sends one POST at a time (awaited), then kicks a burst of guarded refreshes.
+// keyGen scopes a drain to one panel session: switching chats starts a fresh drain instead of queueing behind
+// the old chat's in-flight POST (the stale drain exits after its await).
+let keyQueue=[], keyGen=0, drainingGen=-1, kickTimers=[];
+function clearKeyQueue(){ keyQueue.length=0; keyGen++; kickTimers.forEach(clearTimeout); kickTimers=[]; }
+function kickScreen(){ kickTimers.forEach(clearTimeout); kickTimers=[30,120,300].map(ms=>setTimeout(()=>{refreshPanel();},ms)); }
+function enqueueKey(spec,chat=openChat){ if(!chat||!spec)return; const last=keyQueue[keyQueue.length-1];
+  if(spec.t==='text'&&last&&last.chat===chat&&last.spec.t==='text'&&last.spec.v.length+String(spec.v).length<=8192)last.spec={t:'text',v:last.spec.v+spec.v};
+  else keyQueue.push({chat,spec}); drainKeys(); }
+async function drainKeys(){ if(drainingGen===keyGen)return; const g=keyGen; drainingGen=g;
+  try{ while(g===keyGen&&keyQueue.length){ const it=keyQueue.shift(); if(it.chat!==openChat)continue; await postTerm(it.spec,it.chat); if(g===keyGen&&it.chat===openChat)kickScreen(); } }
+  finally{ if(drainingGen===g)drainingGen=-1; } }
 function terminalFileBase64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const value=String(reader.result||''),comma=value.indexOf(',');if(comma<0)return reject(new Error('Could not read file'));resolve(value.slice(comma+1));};reader.onerror=()=>reject(new Error('Could not read file'));reader.readAsDataURL(file);});}
 async function uploadTerminalFiles(files){
   const name=openChat,items=Array.from(files||[]).filter(Boolean);if(!name||!items.length)return;
@@ -974,7 +1246,7 @@ async function uploadTerminalFiles(files){
   try{
     const paths=[];
     for(const file of items){const dataBase64=await terminalFileBase64(file);const r=await fetch(`/api/chats/${encodeURIComponent(name)}/upload`,{method:'POST',headers:H(),body:JSON.stringify({filename:file.name||'paste.png',dataBase64})});const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.error||'Upload failed');paths.push(body.path);}
-    if(openChat===name){await postTerm({t:'text',v:paths.join(' ')});setTimeout(refreshScreen,120);}
+    if(openChat===name)enqueueKey({t:'text',v:paths.join(' ')},name);
   }catch(e){if(status)status.textContent=e.message||'Upload failed';setTimeout(()=>setKbd(document.activeElement===document.getElementById('screen')),4000);return;}
   setKbd(document.activeElement===document.getElementById('screen'));
 }
@@ -982,8 +1254,8 @@ function setKbd(on){ const b=document.getElementById('kbar'); if(b)b.classList.t
 (function wireTerminalKeyboard(){ const el=document.getElementById('screen'); if(!el)return;
   el.addEventListener('focus',()=>setKbd(true));
   el.addEventListener('blur',()=>setKbd(false));
-  el.addEventListener('keydown',(e)=>{ if(e.metaKey)return; const spec=keyToSpec(e); if(!spec)return; e.preventDefault(); postTerm(spec); setTimeout(refreshScreen,60); });
-  el.addEventListener('paste',(e)=>{ const cb=e.clipboardData||window.clipboardData||{getData:()=>''}; let files=Array.from(cb.files||[]);if(!files.length)files=Array.from(cb.items||[]).filter(item=>item.kind==='file').map(item=>item.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();uploadTerminalFiles(files);return;}const txt=cb.getData('text'); if(!txt)return; e.preventDefault(); postTerm({t:'text',v:txt.slice(0,8192)}); setTimeout(refreshScreen,120); });
+  el.addEventListener('keydown',(e)=>{ if(e.metaKey)return; const spec=keyToSpec(e); if(!spec)return; e.preventDefault(); enqueueKey(spec); });
+  el.addEventListener('paste',(e)=>{ const cb=e.clipboardData||window.clipboardData||{getData:()=>''}; let files=Array.from(cb.files||[]);if(!files.length)files=Array.from(cb.items||[]).filter(item=>item.kind==='file').map(item=>item.getAsFile()).filter(Boolean);if(files.length){e.preventDefault();uploadTerminalFiles(files);return;}const txt=cb.getData('text'); if(!txt)return; e.preventDefault(); enqueueKey({t:'text',v:txt.slice(0,8192)}); });
 })();
 
 // Click-off-to-close: clicking anywhere outside the open panel closes it, so you can jump straight to
@@ -991,12 +1263,210 @@ function setKbd(on){ const b=document.getElementById('kbar'); if(b)b.classList.t
 // card action opens/switches its panel first); clicks inside the panel are preserved.
 document.addEventListener('click',(e)=>{
   const panel=document.getElementById('panel');
-  if(openChat && panel.classList.contains('open') && !panel.contains(e.target) && !e.target.closest('.card')){
-    closePanel();
-  }
+  if(!e.target.isConnected||e.target.closest('.card,.panel'))return;
+  if(openChat && panel.classList.contains('open'))closePanel();
+  if(fleetPanelCard)fleetClosePanel();
 });
 
-tick(); setInterval(tick,2000); setInterval(loadUpdate,30000);
+/* ---- Phase 3b fleet ---- */
+let fleetPeers=[],fleetHosts=[],fleetBusy=false,fleetDiscoveryAt=0,fleetDiscoveryBusy=false,fleetDiscoveryPromise=null,fleetCards=[],fleetPanelCard=null,fleetPanelInstance=0,fleetReadGeneration=0,fleetView='screen',fleetSignedOut='';
+// Keep these fleet grouping helpers identical on desktop and mobile.
+const fleetGroupState=new Map();
+try{for(const [key,value] of JSON.parse(localStorage.getItem('cockpit.fleet.groups')||'[]'))if(typeof key==='string'&&typeof value==='boolean')fleetGroupState.set(key,value);}catch(e){}
+function fleetGroup(cards,hosts,opts={}){
+  const provider=opts.providerKey||((c)=>(c.provider==='agy'?'antigravity':c.provider)||'claude');
+  const state=opts.stateClass||((s)=>s), visible=c=>!opts.activeOnly||state(c._d)==='running';
+  const agent=c=>['claude','codex'].includes(provider(c))?provider(c):'other';
+  const attention=(opts.attentionCards||cards).filter(c=>!ckList.ended(c));
+  return [...hosts.filter(h=>h.local),...hosts.filter(h=>!h.local)].map(host=>{
+    const key='host:'+(host.alias||''), rows=cards.filter(c=>c.host===host.alias&&visible(c));
+    const needs=attention.filter(c=>c.host===host.alias&&c._d==='needs_you').length;
+    const agents=['claude','codex','other'].map(id=>{
+      const items=rows.filter(c=>agent(c)===id), ended=ckList.group(items).ended;
+      const live=items.filter(c=>!ended.includes(c)), monitored=live.filter(c=>c.controlled===false);
+      return {key:key+'/agent:'+id,label:({claude:'Claude',codex:'Codex',other:'Other agents'})[id],cards:items,count:items.length,needs:attention.filter(c=>c.host===host.alias&&agent(c)===id&&c._d==='needs_you').length,active:live.filter(c=>c.controlled!==false),ended,monitored,running:monitored.filter(c=>state(c._d)==='running').length};
+    }).filter(g=>g.count);
+    return {key,host,cards:rows,count:rows.length,needs,agents};
+  }).filter(g=>g.count||(!opts.activeOnly&&opts.emptyOnline&&g.host.status==='online'));
+}
+function fleetGroupDetails(key,label,count,needs,body,defaultOpen=true,extra=''){
+  const open=needs>0||(fleetGroupState.has(key)?fleetGroupState.get(key):defaultOpen);
+  return `<details class="fleet-group" data-group-key="${esc(key)}"${open?' open':''}><summary>${esc(label)} <span class="badge">${count}</span>${needs?` <span class="badge fleet-needs">${needs} needs you</span>`:''}${extra}</summary><div class="fleet-group-body">${body}</div></details>`;
+}
+function fleetGroupsHtml(cards,hosts,opts={}){
+  const render=opts.cardHtml, groups=fleetGroup(cards,hosts,opts);
+  const hostHtml=g=>{
+    const contents=g.agents.map(a=>{
+      const bucket=(id,label,items,extra='')=>items.length?fleetGroupDetails(a.key+'/'+id,label,items.length,items.filter(c=>c._d==='needs_you'&&!ckList.ended(c)).length,`<div class="fleet-card-grid">${items.map(c=>render(c)).join('')}</div>`,false,extra):'';
+      return fleetGroupDetails(a.key,a.label,a.count,a.needs,`<div class="fleet-card-grid">${a.active.map(c=>render(c)).join('')}</div>`+bucket('monitored',ckList.SECTIONS.external,a.monitored,a.running?` <span class="badge">${a.running} running</span>`:'')+bucket('ended',ckList.SECTIONS.ended,a.ended));
+    }).join('')||`<p class="fleet-empty">No live sessions on ${esc(g.host.alias||'this device')}</p>`;
+    const status=g.host.stale?'stale':g.host.status||'offline';
+    const last=g.host.lastSeenAt, stamp=typeof last==='number'?last:Date.parse(last);
+    const extra=g.host.local?'':` <span class="fleet-host-status">${esc(status)} · last seen ${esc(Number.isFinite(stamp)?ago(stamp):'never')}</span>`;
+    return fleetGroupDetails(g.key,g.host.local?['This device',g.host.alias].filter(Boolean).join(' · '):g.host.alias,g.count,g.needs,contents,g.host.local||g.host.status!=='offline',extra);
+  };
+  const local=groups.filter(g=>g.host.local), peers=groups.filter(g=>!g.host.local);
+  return local.map(hostHtml).join('')+(peers.length?fleetGroupDetails('other-devices','Other devices',peers.reduce((n,g)=>n+g.count,0),peers.reduce((n,g)=>n+g.needs,0),peers.map(hostHtml).join('')):'');
+}
+// Only explicit summary activation persists; insertion-triggered toggle events never do.
+document.addEventListener('click',event=>{
+  const summary=event.target.closest('summary');if(!summary)return;
+  const details=summary.parentElement;if(!details||!details.dataset.groupKey)return;
+  fleetGroupState.set(details.dataset.groupKey,!details.open);
+  try{localStorage.setItem('cockpit.fleet.groups',JSON.stringify([...fleetGroupState]));}catch(e){}
+});
+
+function fleetPeer(card){return fleetHosts.find(h=>h.alias===card.host)?.local?undefined:fleetPeers.find(p=>p.alias===card.host);}
+function fleetLocal(card){return fleetHosts.some(h=>h.alias===card.host&&h.local);}
+function fleetOwned(card){const peer=fleetPeer(card),owner=card.chat&&card.chat.createdBy;return !!(peer&&peer.selfId&&owner&&owner.scope==='peer'&&(owner.principal===peer.selfId||owner.id===peer.selfId));}
+function fleetApproveDisabled(card){const peer=fleetHosts.find(h=>h.alias===card.host)||fleetPeer(card),peerStale=card.stale===true||peer?.stale===true;return (card.pending?.promptId===null&&!card.pending?.menuHash)||!!peer&&!fleetLocal(card)&&(peerStale||peer.status!=='online');}
+function fleetRoute(host,name,suffix=''){return '/api/peers/'+encodeURIComponent(host)+'/chats/'+encodeURIComponent(name)+suffix;}
+async function fleetDiscover(){
+  if(fleetDiscoveryBusy)return fleetDiscoveryPromise;
+  if(!TOKEN||Date.now()-fleetDiscoveryAt<60000)return;
+  fleetDiscoveryBusy=true;fleetDiscoveryAt=Date.now();
+  fleetDiscoveryPromise=(async()=>{
+    try{const data=await fleetRequest('/api/peers',{headers:H()},r=>{if(!r.ok)throw new Error('Fleet unavailable');return r.json();});fleetPeers=Array.isArray(data)?data:(data.peers||[]);}
+    catch(e){fleetDiscoveryAt-=50000;/* retry in 10 s */}finally{fleetDiscoveryBusy=false;}
+  })();
+  return fleetDiscoveryPromise;
+}
+function fleetRenderGroups(){
+  const {needs}=ckList.group(fleetCards);
+  paintCards('grid',fleetGroupsHtml(fleetCards.filter(c=>!needs.includes(c)),fleetHosts,{providerKey,stateClass,cardHtml:fleetCardHtml,activeOnly,attentionCards:needs}));
+}
+function fleetCardHtml(card,needs=false){
+  const agent=({claude:'Claude',codex:'Codex',ollama:'Ollama',agy:'Antigravity',antigravity:'Antigravity'})[card.provider||'claude']||card.provider;
+  const identity=needs&&card.host?'<span class="badge">'+esc(card.host)+'</span>':'';
+  const hermes=(card.chat?.createdBy||card.createdBy)?.scope==='hermes'?'<span class="badge">via Hermes</span>':'';
+  if(fleetLocal(card))return cardHtml(card).replace('<div class="top">','<div class="top">'+identity+hermes);
+  const chat=card.chat,pending=card.pending,disabled=fleetApproveDisabled(card),attrs=' data-host="'+esc(card.host)+'" data-name="'+esc(chat?chat.name:'')+'"';
+  return `<article class="card ${esc(card._d==='needs_you'?'needs':stateClass(card._d))}${chat?' controlled':''}"${attrs}${chat?' tabindex="0" data-fleet-action="read"':''}><div class="top"><span class="client">${esc(ckList.title(card))}</span>${identity}<span class="badge provider">${esc(agent)}</span>${hermes}<span class="state">${esc(card._d)}</span>${card.stale===true?'<span class="badge">Stale peer data</span>':''}</div>
+    ${codexAttention(card)?'<div class="open-hint">Codex needs attention — open the chat</div>':pending?`<div class="approve">${fleetPendingContext(card)}${fleetPendingOptions(card)}</div>`:''}
+    ${chat?`<div class="card-actions"><button class="act" data-fleet-action="read">Open</button>${fleetOwned(card)?`<button data-fleet-action="wrap">Wrap up</button>${ckList.canResume(card)?'<button data-fleet-action="resume">Resume</button>':''}<button data-fleet-action="kill">Kill</button>`:''}</div>`:`<div class="view-only">${ckList.VIEW_ONLY}</div>`}</article>`;
+}
+// Another machine's prompt never shares its command, so a permission can only be refused from here (as on /m).
+const REFUSAL_LABEL=/^(?:\d+\.\s*)?(?:no|cancel|esc|deny|reject|decline|don['’]t allow|do not allow|not now)\b/i;
+function fleetPendingContext(card){const pending=card.pending;return pending?`<div class="q">${esc(pending.title||'Needs you')}</div>${pending.body?`<pre>${esc(pending.body)}</pre>`:''}${ckList.peerQuestion(pending)?'':`<div class="open-hint">Approve this on ${esc(card.host)}’s own Cockpit page; the command isn’t shared between machines.</div>`}`:'';}
+function fleetPendingOptions(card){const pending=card.pending;if(!pending)return '';const question=ckList.peerQuestion(pending),screen=pending.promptId===null&&!!pending.menuHash,disabled=fleetApproveDisabled(card);if(pending.promptId===null&&!screen)return '<div class="open-hint">This one needs the screen. Answer at the desk.</div>';return (pending.options||[]).filter(o=>!o.persistent&&(question||REFUSAL_LABEL.test(String(o.label||'').trim()))).map((o,i)=>`<button class="option-row${i===0&&question?' recommended':''}" data-fleet-action="${screen?'menu-key':'approve'}" data-choice="${esc(o.key)}" data-prompt-id="${esc(pending.promptId||'')}" data-menu-hash="${esc(pending.menuHash||'')}" ${disabled?'disabled':''}><span class="option-label">${esc(o.label)}</span>${i===0&&question?'<span class="option-note">Recommended</span>':''}</button>`).join('');}
+function fleetQueueHtml(items){return items.map(item=>`<article class="card" style="opacity:.65" data-queue-id="${esc(item.id)}"><b>${esc(item.kind)} · ${esc(item.alias||item.host)}</b><div>${esc(item.preview||'')}</div><div>${esc(ago(item.createdAt))} · ${esc(item.status)} · ${esc(item.lastError||'')}</div>${item.status==='failed'&&['outcome unknown','replay window expired','request outcome unknown'].includes(item.lastError)?'<div>Inspect the chat before sending again. Sending again creates a NEW idempotency key and may repeat the action.</div>':''}${item.status==='held'?'<div>held: earlier input failed</div><button data-fleet-action="release">Send anyway</button>':''}${['pending','held'].includes(item.status)?'<button data-fleet-action="cancel">Cancel</button>':''}</article>`).join('');}
+function fleetArea(id,anchor){let el=document.getElementById(id);if(!el){el=document.createElement('section');el.id=id;document.getElementById(anchor).insertAdjacentElement('beforebegin',el);}return el;}
+async function fleetTick(){
+  if(fleetBusy||tickInFlight)return;fleetBusy=true;loadPeerApprovals();const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000),signal=controller.signal;
+  try{
+    const r=await fetch('/api/fleet',{headers:H(),signal});if(!r.ok)throw new Error('Fleet unavailable');const data=await r.json();
+    fleetHosts=data.hosts||[];fleetPeers=fleetPeers.map(p=>({...p,...fleetHosts.find(h=>h.alias===p.alias)}));fleetCards=ckList.build(data);fleetSyncPanel();
+    const local=fleetHosts.find(h=>h.local),localChats=(data.chats||[]).filter(c=>local&&c.host===local.alias);
+    const grid='grid';
+    fleetArea('fleetStatus',grid).innerHTML=fleetPeers.map(p=>`<span class="badge">${esc(p.alias)} · ${esc(p.status)}${p.status!=='online'?' · last seen '+esc(Number.isFinite(Date.parse(p.lastSeenAt))?ago(Date.parse(p.lastSeenAt)):'never'):''}</span>`).join('');
+    const q=await fetch('/api/peers/queue',{headers:H(),signal});if(q.ok){const queue=await q.json();fleetArea('fleetQueue',grid);paintCards('fleetQueue',fleetQueueHtml(queue.items||[]));}
+    const localSessions=(data.sessions||[]).filter(c=>local&&c.host===local.alias);
+    if(TOKEN)loadDispatch(signal);
+    const feeds=await Promise.all([
+      ['/api/usage',{}],['/api/watchers',[]],['/api/workers',{codex:[]}],
+      ['/api/events',{tasks:[]}],['/api/duplicates',{pairs:[]}],['/api/notify',{enabled:false,idleReason:'unavailable'}],
+    ].map(([url,fallback])=>fetch(url,{headers:H(),signal}).then(r=>r.ok?r.json():fallback).catch(()=>fallback)));
+    renderPoll(localSessions,localChats,...feeds,true);
+    setOffline(false);
+  }catch(e){setOffline(true);}finally{clearTimeout(timeout);fleetBusy=false;}
+}
+async function fleetMutation(host,name,action,body){
+  const r=await fetch(fleetRoute(host,name,action==='kill'?'':'/'+action),{method:action==='kill'?'DELETE':'POST',headers:H(),...(body?{body:JSON.stringify(body)}:{})});
+  const result=await r.json().catch(()=>({}));if(!r.ok){const error=new Error(errorText(r.status===504?'504':result.error||String(r.status),{host,detail:result.detail,state:result.state}));error.queueable=action==='input'&&r.status===409&&result.error==='busy'&&!Object.prototype.hasOwnProperty.call(result,'detail');throw error;}return result;
+}
+function fleetClosePanel(){document.getElementById('fleetPanel')?.remove();fleetPanelCard=null;fleetPanelInstance++;fleetReadGeneration++;}
+async function fleetRead(card){
+  if(openChat)closePanel();
+  fleetPanelCard=card;fleetPanelInstance++;fleetView='screen';fleetSignedOut='';if(ckList.ended(card))fleetView='messages';const el=fleetArea('fleetPanel','grid'),key=card.host+'/'+card.chat.name;el.className='panel open';el.setAttribute('aria-label','Chat on '+card.host);
+  el.innerHTML=`<header><span class="title" dir="auto">${esc(ckList.title(card))}</span><span class="badge">${esc(card.host)}</span><button class="act" data-fleet-action="refresh">Screen</button><button class="act" data-fleet-action="messages">Messages</button><button class="act" data-fleet-action="close">Close</button></header><div id="fleetPanelPending" class="panel-pending" data-host="${esc(card.host)}" data-name="${esc(card.chat.name)}"></div><pre id="fleetScreen" tabindex="0" aria-label="Chat on ${esc(card.host)}">Loading…</pre><div id="fleetNote" class="panel-note" role="status" data-host="${esc(card.host)}" data-name="${esc(card.chat.name)}" hidden></div><div class="panel-composer" id="fleetComposer"><textarea id="fleetInput" rows="1" maxlength="4000" placeholder="Message to ${esc(card.host)}…" aria-label="Message to ${esc(card.host)}"></textarea><button type="button" data-fleet-action="send">Send</button><div id="fleetNotice" class="composer-notice" role="status"></div></div>`;
+  const input=document.getElementById('fleetInput');input.value=panelDrafts.get(key)||'';input.dataset.draft=key;
+  panelViewport();fleetSyncPanel();growComposer(input);focusComposer(input);document.getElementById('fleetNotice').textContent=sendNotes.get(fleetSendKey(card))||'';
+  await fleetReadContent(fleetView);
+}
+function fleetSyncPanel(){
+  const before=fleetPanelCard;if(!before)return;
+  const card=fleetCards.find(c=>c.host===before.host&&c.chat?.name===before.chat.name)||(fleetPeer(before)?.status==='online'?{...before,chat:{...before.chat,alive:false}}:before);
+  fleetInvalidatePanelScreen(card);
+  const ended=ckList.ended(card),pending=document.getElementById('fleetPanelPending'),html=ended?'':codexAttention(card)?'':fleetPendingContext(card)+fleetPendingOptions(card);
+  if(pending&&pending._html!==html)pending.innerHTML=pending._html=html;
+  setComposerState('fleetNote','fleetComposer',ended,fleetOwned(card)&&ckList.canResume(card)?'<button class="act" data-fleet-action="resume">↻ Resume</button>':'',fleetSignedOut);
+  if(fleetPanelCard!==before)fleetReadContent(fleetView).catch(()=>{});
+  else if(card!==before){const moved=card.lastActivityAt!==before.lastActivityAt;Object.assign(before,{chat:card.chat,pending:card.pending,transcriptPath:card.transcriptPath,stale:card.stale,lastActivityAt:card.lastActivityAt,_d:card._d,state:card.state});if(moved)fleetReadContent(fleetView).catch(()=>{});}
+}
+function fleetReadRoute(card,view){return fleetRoute(card.host,card.chat.name,'/'+view)+(view==='messages'&&card.transcriptPath?'?path='+encodeURIComponent(card.transcriptPath):'');}
+function fleetInvalidatePanelScreen(card){
+  const prompt=p=>JSON.stringify([p?.promptId||null,p?.menuHash||null]);if(prompt(card.pending)===prompt(fleetPanelCard.pending))return;
+  fleetReadGeneration++;
+  fleetPanelCard=card;
+  const screen=document.getElementById('fleetScreen');if(screen)screen.textContent='Question changed — refresh to see the current screen.';
+}
+function fleetPanelCurrent(card,generation){return fleetPanelCard===card&&fleetReadGeneration===generation;}
+function messagesText(json){
+  let turns=[];try{turns=JSON.parse(json);}catch(e){return json;}
+  return (Array.isArray(turns)?turns:[]).map(turn=>{const text=(turn.blocks||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');return text&&(turn.role==='you'?'❯ ':'')+text;}).filter(Boolean).join('\n\n');
+}
+async function fleetReadContent(view){
+  if(!fleetPanelCard)return;const card=fleetPanelCard,generation=++fleetReadGeneration;fleetView=view;
+  try{
+    const r=await fetch(fleetReadRoute(card,view),{headers:H()});if(!fleetPanelCurrent(card,generation))return;
+    if(!r.ok)throw new Error('Could not read peer chat');
+    const text=await r.text();if(!fleetPanelCurrent(card,generation))return;
+    const screen=document.getElementById('fleetScreen'),shown=view==='messages'?messagesText(text):text.replace(/\x1b\[[0-9;]*m/g,'').trimEnd();
+    applyPre(screen,shown||'Nothing to show yet.');
+    if(view==='screen')fleetSignedOut=(card.provider||'claude')==='claude'?ckList.signedOutNote(shown,card.host):'';fleetSyncPanel();
+  }catch(e){if(!fleetPanelCurrent(card,generation))return;const screen=document.getElementById('fleetScreen');if(screen.textContent==='Loading…')screen.textContent='Could not read this chat.';throw e;}
+}
+// Per chat, not per panel: closing and reopening a chat must not allow a second send.
+const fleetSending=new Set();
+function fleetSendKey(card){return JSON.stringify([card.host||null,card.chat.name]);}
+// Per chat: the last send's state or failure, shown again when the chat is reopened.
+const sendNotes=new Map();
+function sendingHere(key){return !!fleetPanelCard&&fleetSendKey(fleetPanelCard)===key;}
+async function fleetSend(panelCard,panelInstance,text,queueOnBusy=false){
+  const key=fleetSendKey(panelCard);
+  if(fleetSending.has(key))return;
+  fleetSending.add(key);
+  const controls=document.querySelectorAll('[data-fleet-action="send"],[data-fleet-action="queue-send"]');
+  controls.forEach(control=>control.disabled=true);
+  sendNotes.set(key,'Sending…');document.getElementById('fleetNotice').textContent='Sending…';
+  try{
+    const result=await fleetMutation(panelCard.host,panelCard.chat.name,'input',{text,...(queueOnBusy?{queueOnBusy:true}:{})});
+    sendNotes.delete(key);const draft=panelCard.host+'/'+panelCard.chat.name;if(panelDrafts.get(draft)===text)panelDrafts.delete(draft);
+    // Reopened meanwhile: the panel was filled with the draft that has now been sent.
+    const box=document.getElementById('fleetInput');if(box?.dataset.draft===draft&&box.value===text){box.value='';growComposer(box);}
+    if(sendingHere(key))document.getElementById('fleetNotice').textContent=result.queued?'Queued for delivery to '+panelCard.host:'Sent';
+    await fleetTick();
+  }catch(e){
+    const message=e.message;sendNotes.set(key,message);
+    if(!sendingHere(key)){approvalToast(`${ckList.title(panelCard)}: ${message}`);return;}
+    const notice=document.getElementById('fleetNotice');notice.textContent=message;
+    if(e.queueable){const queueButton=document.createElement('button');queueButton.type='button';queueButton.dataset.fleetAction='queue-send';queueButton.textContent='Queue it';queueButton.fleetText=text;notice.appendChild(document.createTextNode(' '));notice.appendChild(queueButton);}
+  }finally{
+    fleetSending.delete(key);
+    controls.forEach(control=>control.disabled=false);
+  }
+}
+async function fleetHandleAction(button){
+  const action=button.dataset.fleetAction,row=button.closest('[data-host]'),queue=button.closest('[data-queue-id]'),panelCard=fleetPanelCard,panelInstance=fleetPanelInstance;if(['send','queue-send'].includes(action)&&panelCard&&fleetSending.has(fleetSendKey(panelCard))){document.getElementById('fleetNotice').textContent='Still sending the last message…';return;}button.disabled=true;
+  try{
+    if(action==='close'){fleetClosePanel();return;}
+    if(action==='refresh'||action==='messages'){await fleetReadContent(action==='messages'?'messages':'screen');return;}
+    if(action==='send'||action==='queue-send'){
+      if(!panelCard)return;const text=action==='queue-send'?button.fleetText:document.getElementById('fleetInput').value;if(!text||!text.trim())return;await fleetSend(panelCard,panelInstance,text,action==='queue-send');return;
+    }else if(queue){const r=await fetch('/api/peers/queue/'+encodeURIComponent(queue.dataset.queueId)+(action==='release'?'/release':''),{method:action==='release'?'POST':'DELETE',headers:H()});if(!r.ok){const body=await r.json().catch(()=>({}));throw new Error(errorText(r.status===504?'504':body.error||String(r.status),{detail:body.detail,state:body.state}));}}
+    else if(row){
+      const card=fleetCards.find(c=>c.host===row.dataset.host&&c.chat&&c.chat.name===row.dataset.name);if(!card)return;
+      if(action==='read'){await fleetRead(card);return;}
+      if(action==='approve'||action==='menu-key'){if(fleetApproveDisabled(card))return;await fleetMutation(card.host,card.chat.name,action,action==='menu-key'?{key:button.dataset.choice,menuHash:button.dataset.menuHash}:{choice:button.dataset.choice,promptId:button.dataset.promptId});}
+      else{if(!fleetOwned(card)||!['wrap','resume','kill'].includes(action)||!confirm(action+' this peer chat?'))return;await fleetMutation(card.host,card.chat.name,action,{});}
+    }
+    await fleetTick();
+  }catch(e){if(!['send','queue-send'].includes(action)||fleetPanelInstance===panelInstance)approvalToast(e.message);}finally{button.disabled=false;}
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-fleet-action]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();if(!button.disabled)fleetHandleAction(button);},true);
+/* ---- end Phase 3b fleet ---- */
+
+tick(); setInterval(tick,2000); document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();}); setInterval(loadUpdate,30000);
 </script>
 </body>
 </html>

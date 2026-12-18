@@ -28,11 +28,22 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
-if ! command -v node >/dev/null 2>&1; then
-  echo "ERROR: node is required to install Falaq Cockpit" >&2
+NODE_BIN="${CK_NODE_PATH:-$(command -v node || true)}"
+# Homebrew's public symlink survives upgrades; process.execPath resolves into the Cellar.
+BREW_PREFIX="$(brew --prefix 2>/dev/null || true)"
+if [ -z "${CK_NODE_PATH:-}" ] || [[ "$NODE_BIN" == */Cellar/* ]]; then
+  if [ -n "$BREW_PREFIX" ] && [ -x "$BREW_PREFIX/bin/node" ]; then
+    NODE_BIN="$BREW_PREFIX/bin/node"
+  fi
+fi
+if [[ "$NODE_BIN" == */Cellar/* ]]; then
+  echo "WARN: only a versioned Cellar Node path is available; set CK_NODE_PATH to a stable executable path" >&2
   exit 1
 fi
-NODE_BIN="$(node -p process.execPath)"
+if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ] || [[ "$NODE_BIN" != /* ]]; then
+  echo "ERROR: node is required at a stable absolute executable path (CK_NODE_PATH)" >&2
+  exit 1
+fi
 if ! command -v tmux >/dev/null 2>&1 || ! command -v claude >/dev/null 2>&1; then
   echo "WARN: controlled New-Chat sessions need tmux + the claude CLI; monitoring works without them" >&2
 fi
@@ -42,6 +53,31 @@ if [ ! -f "$REPO/files.whitelist" ]; then
 fi
 
 WHITELIST="$(cat "$REPO/files.whitelist")"
+
+# Runtime files normally live under src; the executable lives at the repo root.
+source_file() {
+  case "$1" in
+    bin/ck) printf '%s/bin/ck' "$REPO" ;;
+    *) printf '%s/src/%s' "$REPO" "$1" ;;
+  esac
+}
+
+install_ck_link() {
+  local target="$MIRROR/bin/ck" link="$HOME/.local/bin/ck"
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    echo "Preserved Cockpit CLI link: $link"
+  elif [ -e "$link" ] || [ -L "$link" ]; then
+    echo "WARN: preserving foreign CLI path: $link" >&2
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    echo "WOULD symlink: $link -> $target"
+  else
+    mkdir -p "$HOME/.local/bin"
+    # No -f: a path created concurrently must never be overwritten.
+    ln -s "$target" "$link"
+    echo "Linked Cockpit CLI: $link"
+  fi
+}
+
 echo "Falaq Cockpit install"
 echo "  repo:     $REPO"
 echo "  mirror:   $MIRROR"
@@ -54,19 +90,21 @@ else
 fi
 
 for f in $WHITELIST; do
-  if [ ! -f "$REPO/src/$f" ]; then
-    echo "ERROR: missing source file $REPO/src/$f" >&2
+  if [ ! -f "$(source_file "$f")" ]; then
+    echo "ERROR: missing source file $(source_file "$f")" >&2
     exit 1
   fi
   if [ "$DRY_RUN" -eq 1 ]; then
-    echo "WOULD sync: src/$f -> $MIRROR/$f"
+    echo "WOULD sync: $(source_file "$f") -> $MIRROR/$f"
   else
     mkdir -p "$MIRROR/$(dirname "$f")"
     # Atomic per-file sync prevents an interrupted install leaving truncated code.
-    cp -p "$REPO/src/$f" "$MIRROR/$f.deploy-tmp"
+    cp -p "$(source_file "$f")" "$MIRROR/$f.deploy-tmp"
     mv "$MIRROR/$f.deploy-tmp" "$MIRROR/$f"
   fi
 done
+
+install_ck_link
 
 seed() {
   src="$1"
@@ -101,10 +139,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
   fi
 else
   if [ "$MERGE_HOOKS" -eq 1 ]; then
-    CK_MIRROR_DIR="$MIRROR" CK_NODE_PATH="$NODE_BIN" node "$REPO/src/install-hooks.js" --merge --settings "$SETTINGS"
+    CK_MIRROR_DIR="$MIRROR" CK_NODE_PATH="$NODE_BIN" "$NODE_BIN" "$REPO/src/install-hooks.js" --merge --settings "$SETTINGS"
     echo "Merged cockpit hooks into: $SETTINGS"
   else
-    CK_MIRROR_DIR="$MIRROR" CK_NODE_PATH="$NODE_BIN" node "$REPO/src/install-hooks.js" --print
+    CK_MIRROR_DIR="$MIRROR" CK_NODE_PATH="$NODE_BIN" "$NODE_BIN" "$REPO/src/install-hooks.js" --print
   fi
 fi
 
@@ -124,7 +162,7 @@ elif [ -n "$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true)" ]; the
     exit 1
   fi
 else
-  node "$MIRROR/start.js" || echo "WARN: start.js exited non-zero; proceeding to verify" >&2
+  "$NODE_BIN" "$MIRROR/start.js" || echo "WARN: start.js exited non-zero; proceeding to verify" >&2
   i=0
   while [ "$i" -lt 50 ]; do
     if curl -sf "http://127.0.0.1:$PORT/live" >/dev/null 2>&1; then break; fi

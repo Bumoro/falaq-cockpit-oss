@@ -1,3 +1,4 @@
+const { stopServer } = require('./_server-helper');
 // server-transcript.test.js — the /api/chats/:name/transcript route: token gate, whitelist, jail.
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -5,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3901;
@@ -34,7 +36,7 @@ test('transcript route enforces token + whitelist + projects-dir jail', async ()
     stdio: 'ignore',
   });
   try {
-    await new Promise(r => setTimeout(r, 700));
+    await waitForServer(BASE, srv);
     const token = await (await fetch(`${BASE}/api/token`)).text();
     const H = { 'x-cockpit-token': token };
     const q = (p) => `${BASE}/api/chats/ck-x/transcript?path=${encodeURIComponent(p)}`;
@@ -65,6 +67,6 @@ test('transcript route enforces token + whitelist + projects-dir jail', async ()
     // server still alive
     assert.equal((await fetch(`${BASE}/api/sessions`)).status, 200);
   } finally {
-    srv.kill();
+    await stopServer(srv);
   }
 });

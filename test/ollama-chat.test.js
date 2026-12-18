@@ -188,3 +188,21 @@ test('honest error turns are shown in history but never replayed to the model', 
   assert.deepEqual(sentMessages.map(m => m.role), ['user', 'user', 'assistant'].slice(0, sentMessages.length));
   assert.ok(!sentMessages.some(m => /^Ollama error: /.test(m.content)), 'error turn not replayed');
 });
+
+test('contextFor re-reads a chat log only after it changes, and follows new turns and model changes', async t => {
+  const chats = [{ name: 'ck-a', provider: 'ollama', model: 'model-a:7b', mediated: true }];
+  const { mediator, dir } = setup(chats);
+  const run = (ts, prompt) => mediator.send('ck-a', 'model-a:7b', 'hi', {
+    now: ts, fetch: async () => response({ message: { content: 'hello' }, prompt_eval_count: prompt, eval_count: 1 }),
+  });
+  await run(100, 10);
+  assert.deepEqual(mediator.contextFor('model-a:7b'), { tokens: 11, ts: '1970-01-01T00:00:00.100Z' });
+  const reads = t.mock.method(fs, 'readFileSync');
+  assert.deepEqual(mediator.contextFor('model-a:7b'), { tokens: 11, ts: '1970-01-01T00:00:00.100Z' });
+  assert.equal(reads.mock.callCount(), 0, 'unchanged chat log and registry are not re-read');
+  reads.mock.restore();
+  await run(200, 40);
+  assert.deepEqual(mediator.contextFor('model-a:7b'), { tokens: 41, ts: '1970-01-01T00:00:00.200Z' });
+  fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify([{ ...chats[0], model: 'model-b:7b', note: 'longer record' }]));
+  assert.equal(mediator.contextFor('model-a:7b'), null, 'a registry change is picked up');
+});

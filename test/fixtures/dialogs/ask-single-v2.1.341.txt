@@ -1,0 +1,23 @@
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude[0m [1mCode[0m [38;5;246mv2.1.341[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;246mHaiku[39m [38;5;246m5.5[39m [38;5;246m·[39m [38;5;246mClaude[39m [38;5;246mUltra[39m
+[38;5;174m ▝▝[39m   [38;5;174m▝▝[39m   [38;5;246m/private/tmp/ck-probe[39m
+
+
+[38;5;246m[48;5;237m❯ [38;5;231mRun exactly this bash command and nothing else: rm -r probe-dir-xyz[39m
+
+[38;5;210m[49m⏺[39m [1mBash[0m(rm -r probe-dir-xyz)
+[38;5;246m  ⎿  Interrupted · What should Claude do instead?[39m
+
+[38;5;246m[48;5;237m❯ [38;5;231mUse the AskUserQuestion tool to ask me one question: which color do I prefer, with options Red and Blue. Do nothing else.[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [1mAsk[0m[38;5;246m · [39mColor
+
+  Which color do you prefer?
+  [38;5;153m❯[39m [38;5;246m1.[39m [38;5;153mRed[39m
+       [38;5;246mChoose red as your preferred color[39m
+    [38;5;246m2.[39m Blue
+       [38;5;246mChoose[39m [38;5;246mblue[39m [38;5;246mas[39m [38;5;246myour[39m [38;5;246mpreferred[39m [38;5;246mcolor[39m
+    [38;5;246m3.[39m [38;5;246mType[39m [38;5;246msomething[39m [38;5;246melse[39m
+
+  [38;5;246m↑/↓[39m [38;5;246mto[39m [38;5;246mnavigate[39m [38;5;246m·[39m [38;5;246menter[39m [38;5;246mto[39m [38;5;246mselect[39m [38;5;246m·[39m [38;5;246mesc[39m [38;5;246mto[39m [38;5;246mcancel[39m

@@ -1,0 +1,61 @@
+[2m╭───────────────────────────────────────╮[0m
+[2m│ >_ [0;1mOpenAI Codex[0;2m (v0.153.4)            │[0m
+[2m│                                       │[0m
+[2m│ model:     [3mloading[0;2m   [0m[38;5;6m/model[2m[39m to change │[0m
+[2m│ directory: [0m~/work[2m                     │[0m
+[2m╰───────────────────────────────────────╯[0m
+
+
+[1m›[0m [2mAsk Codex to do anything[0m
+
+  [2m? for shortcuts[0m
+> [1mYou are in [0m/private/tmp/ck-pr17-csK11x/home/work
+
+  Do you trust the contents of this directory? Working with untrusted contents comes with higher risk of prompt injection. Trusting the
+  directory allows project-local config, hooks, and exec policies to load.
+
+[38;5;6m› 1. Yes, continue[39m
+  2. No, quit
+
+  [2mPress enter to continue[0m
+
+[2m╭─────────────────────────────────────────────────╮[0m
+[2m│ [0;1m[38;5;6m✨ Update available![0m [1m0.153.4 -> 0.160.1[0;2m         │[0m
+[2m│ [0mRun [38;5;6mnpm install -g @openai/codex[39m to update.[2m     │[0m
+[2m│                                                 │[0m
+[2m│ [0mSee full release notes:[2m                         │[0m
+[2m│ [0;4m[38;5;6m]8;;https://github.com/openai/codex/releases/latest\https://github.com/openai/codex/releases/latest[0;2m]8;;\ │[0m
+[2m╰─────────────────────────────────────────────────╯[0m
+
+[2m╭───────────────────────────────────────────╮[0m
+[2m│ >_ [0;1mOpenAI Codex[0;2m (v0.153.4)                │[0m
+[2m│                                           │[0m
+[2m│ model:     [0mgpt-6-astra[2m   [0m[38;5;6m/model[2m[39m to change │[0m
+[2m│ directory: [0m~/work[2m                         │[0m
+[2m╰───────────────────────────────────────────╯[0m
+
+  [1mTip:[0m [3mNew[0m Use [1m/fast[0m to enable our fastest inference with increased plan usage.
+
+[2m• [0mYou have 1 usage limit reset available. Run /usage to use one.
+
+
+[1m›[0m [2mAsk Codex to do anything[0m
+
+  [38;2;246;226;183mgpt-6-astra default[2m[39m · [0m[38;2;171;223;167m~/work[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

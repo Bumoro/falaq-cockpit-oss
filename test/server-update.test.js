@@ -158,7 +158,13 @@ esac
     assert.equal((await fetch(`${BASE}/api/update/config`, { headers })).status, 405);
     assert.equal((await fetch(`${BASE}/api/sessions`)).status, 200, 'blocked update must not kill the server');
   } finally {
-    srv.kill();
+    // Async audit writes may still be in flight after the response. Stop the writer
+    // before removing its state directory, otherwise teardown races file creation.
+    if (srv.exitCode === null) {
+      const exited = new Promise(resolve => srv.once('exit', resolve));
+      srv.kill();
+      await exited;
+    }
     fs.rmSync(stateDir, { recursive: true, force: true });
   }
 });

@@ -1,0 +1,147 @@
+#!/bin/bash
+# Isolated Falaq Cockpit instance for verification. Never touches the live server.
+#   ckv launch [--evidence DIR]   start an instance from this checkout; prints RUN=<dir>
+#   ckv doctor RUN                read-only health check of that instance
+#   ckv drive RUN [chat-title]    Playwright: /live, new chat, panel, type, screenshots
+#   ckv cleanup RUN               stop what launch started; evidence is kept
+set -u
+REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
+TMUX_REAL="$(command -v tmux || true)"
+die() { echo "ckv: $*" >&2; exit 1; }
+
+identity() { ps -o lstart= -o command= -p "$1" 2>/dev/null; }
+# run.env is data, never sourced: read one KEY=value line.
+val() { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }
+RUN_RE='^(/private)?/tmp/ckv\.[^/]+$'
+
+cleanup() {
+  local run="$1"
+  [[ "$run" =~ $RUN_RE ]] || die "not a ckv run dir: $run"
+  local pid evidence recorded
+  pid="$(val SERVER_PID "$run/run.env")"; evidence="$(val EVIDENCE "$run/run.env")"
+  recorded="$(cat "$run/server.identity" 2>/dev/null)"
+  if [ -n "$pid" ] && [ -n "$recorded" ]; then
+    if [ "$(identity "$pid")" = "$recorded" ]; then
+      kill "$pid" 2>/dev/null
+      for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+      if [ "$(identity "$pid")" = "$recorded" ]; then
+        kill -9 "$pid" 2>/dev/null; sleep 0.2
+        [ "$(identity "$pid")" = "$recorded" ] && echo "ckv: WARNING server pid $pid is still alive after SIGKILL" >&2
+      fi
+    else
+      echo "ckv: pid $pid no longer matches the recorded server; not killing it" >&2
+    fi
+  fi
+  [ -n "$TMUX_REAL" ] && TMUX_TMPDIR="$run/tmux" "$TMUX_REAL" -L ckv kill-server 2>/dev/null
+  rm -rf "$run"
+  echo "cleaned $run (evidence kept at ${evidence:-none recorded})"
+}
+
+doctor() {
+  local run="$1" ok=0
+  [ -f "$run/run.env" ] || die "no run.env in $run"
+  local SERVER_PID URL
+  SERVER_PID="$(val SERVER_PID "$run/run.env")"; URL="$(val URL "$run/run.env")"
+  { [ -s "$run/server.identity" ] && [ "$(identity "$SERVER_PID")" = "$(cat "$run/server.identity")" ]; } ||
+    { echo "FAIL server pid $SERVER_PID is not the recorded process"; ok=1; }
+  local pid
+  pid="$(curl -s -o /dev/null -D - "$URL/api/token" | awk 'tolower($1)=="x-cockpit-pid:"{print $2}' | tr -d '\r')"
+  [ "$pid" = "$SERVER_PID" ] || { echo "FAIL $URL is served by pid '${pid:-none}', not $SERVER_PID"; ok=1; }
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/live")" = 200 ] || { echo "FAIL /live is not 200"; ok=1; }
+  echo "tmux sessions on the throwaway socket:"
+  TMUX_TMPDIR="$run/tmux" "$TMUX_REAL" -L ckv ls 2>/dev/null || echo "  (none)"
+  [ "$ok" = 0 ] && echo "OK $URL pid $SERVER_PID state $run/state" || return 1
+}
+
+launch() {
+  local evidence_root="${TMPDIR:-/tmp}/ck-verify-evidence"
+  if [ "${1:-}" = "--evidence" ]; then
+    [ -n "${2:-}" ] || die "--evidence needs a directory"
+    evidence_root="$2"
+  fi
+  [ -n "$TMUX_REAL" ] || die "tmux not found"
+  [ -f "$REPO/src/server.js" ] || die "not a cockpit checkout: $REPO"
+  # Never read secrets; refuse to run beside them so nothing can pick them up.
+  local env_file
+  env_file="$(find "$REPO" -maxdepth 2 -name '.env*' -not -path '*/node_modules/*' 2>/dev/null | head -1)"
+  [ -z "$env_file" ] || die "refusing: $env_file exists in the checkout"
+
+  local id; id="$(date +%Y%m%d-%H%M%S)-$$"
+  # Evidence first, so a failure after this point still has somewhere to land.
+  EVIDENCE="$evidence_root/$id"
+  mkdir -p "$EVIDENCE" || die "cannot create $EVIDENCE"
+  # Short /tmp path: tmux socket paths cap at ~104 bytes.
+  # Resolved (/private/tmp on macOS): the server compares cwds to its realpath'd HOME.
+  RUN_DIR="$(cd "$(mktemp -d /tmp/ckv.XXXXXX)" && pwd -P)" || die "mktemp failed"
+  local run="$RUN_DIR"
+  # Any failure from here on (set -e or die) keeps the server log as evidence, then tears down
+  # what this launch created; an evidence dir left empty is removed.
+  trap 'set +e; echo "ckv: launch failed, cleaning up $RUN_DIR" >&2
+    [ -f "$RUN_DIR/server.log" ] && cp "$RUN_DIR/server.log" "$EVIDENCE/server.log" && echo "ckv: server log kept at $EVIDENCE/server.log" >&2
+    cleanup "$RUN_DIR" >&2; rmdir "$EVIDENCE" 2>/dev/null' EXIT
+  set -e
+  mkdir -p "$run/app" "$run/state/sessions" "$run/home/work" "$run/tmux" "$run/bin" "$run/tmp"
+  cp -R "$REPO/src/." "$run/app/"
+  printf '#!/bin/sh\nexec %q -L ckv "$@"\n' "$TMUX_REAL" > "$run/bin/tmux"
+  printf '#!/bin/sh\nexit 113\n' > "$run/bin/launchctl"
+  chmod +x "$run/bin/tmux" "$run/bin/launchctl"
+  if [ -n "${CKV_PEER_URL:-}" ]; then
+    # Fleet mode: this instance is "laptop", with one peer "mini" (e.g. scripts/stub-peer.js in the evidence folder).
+    case "$CKV_PEER_URL" in http://127.0.0.1:*) ;; *) die "CKV_PEER_URL must be http://127.0.0.1:<port>";; esac
+    mkdir -p "$run/state/peers"; ( umask 077; openssl rand -hex 32 > "$run/state/peers/mini.token" )
+    printf '{"hostId":"laptop","alwaysOn":true,"update":{"check":false,"auto":false},"notify":{"enabled":false},"dispatch":{"enabled":false},"peers":[{"alias":"mini","url":"%s","tokenFile":"peers/mini.token"}]}\n' "$CKV_PEER_URL" > "$run/state/config.json"
+  elif [ -n "${CKV_PEER_RUN:-}" ]; then
+    # This instance is "mini", with another ckv instance as its peer "laptop" (both real servers).
+    [[ "$CKV_PEER_RUN" =~ $RUN_RE ]] || die "CKV_PEER_RUN must be a ckv run dir"
+    mkdir -p "$run/state/peers"
+    ( umask 077; COCKPIT_DIR="$CKV_PEER_RUN/state" node "$REPO/scripts/ck-token.js" mint --scope peer --label ckv-mini 2>/dev/null > "$run/state/peers/laptop.token" )
+    printf '{"hostId":"mini","alwaysOn":true,"update":{"check":false,"auto":false},"notify":{"enabled":false},"dispatch":{"enabled":false},"peers":[{"alias":"laptop","url":"%s","tokenFile":"peers/laptop.token"}]}\n' "$(val URL "$CKV_PEER_RUN/run.env")" > "$run/state/config.json"
+  else
+    printf '{"alwaysOn":true,"update":{"check":false,"auto":false},"notify":{"enabled":false},"dispatch":{"enabled":false}}\n' > "$run/state/config.json"
+  fi
+  printf '%s' "$REPO" > "$run/state/.repo-root"
+
+  local port
+  port="$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
+  case "$port" in 3847|3848|'') die "refusing port '$port'";; esac
+  # CKV_REMOTE_HOST=<name> also opens the remote listener (paired devices only) for that host name.
+  local remote_port=0
+  if [ -n "${CKV_REMOTE_HOST:-}" ]; then
+    remote_port="$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
+    case "$remote_port" in 3847|3848|"$port"|'') die "refusing remote port '$remote_port'";; esac
+  fi
+
+  # env -i: only these variables reach the server; nothing from this shell leaks in.
+  env -i PATH="/usr/bin:/bin:/usr/sbin:/sbin:$(dirname "$TMUX_REAL"):$(dirname "$(command -v node)")" \
+    HOME="$run/home" LANG="${LANG:-en_US.UTF-8}" TMPDIR="$run/tmp" TMUX_TMPDIR="$run/tmux" \
+    COCKPIT_DIR="$run/state" AGENT_DASHBOARD_PORT="$port" CK_REMOTE_PORT="$remote_port" CK_ALLOWED_HOSTS="${CKV_REMOTE_HOST:-}" \
+    CK_TMUX_BIN="$run/bin/tmux" CK_LAUNCHCTL="$run/bin/launchctl" CK_TEST_CMD="${CKV_CHAT_CMD:-/bin/cat}" \
+    CK_PROJECTS_DIR="$run/home/.claude/projects" CK_REPO_ROOT="$REPO" \
+    CK_CCUSAGE_CMD=/usr/bin/false CK_LOCAL_LLM_BIN=/usr/bin/false CK_MODELS_DISABLE_REFRESH=1 \
+    node "$run/app/server.js" > "$run/server.log" 2>&1 < /dev/null &
+  local pid=$!
+  printf 'SERVER_PID=%s\nPORT=%s\nREMOTE_PORT=%s\nREMOTE_HOST=%s\nURL=http://127.0.0.1:%s\nEVIDENCE=%s\nHOME_DIR=%s\n' "$pid" "$port" "$remote_port" "${CKV_REMOTE_HOST:-}" "$port" "$EVIDENCE" "$run/home" > "$run/run.env"
+  local served=""
+  for _ in $(seq 1 100); do
+    served="$(curl -s -o /dev/null -D - "http://127.0.0.1:$port/api/token" 2>/dev/null | awk 'tolower($1)=="x-cockpit-pid:"{print $2}' | tr -d '\r')"
+    [ "$served" = "$pid" ] && break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  # Recorded once env has exec'd node, so cleanup compares against the real server process.
+  identity "$pid" > "$run/server.identity" || true
+  [ "$served" = "$pid" ] || { cat "$run/server.log" >&2; die "server did not come up"; }
+  trap - EXIT
+  cp "$run/run.env" "$EVIDENCE/run.env"
+  echo "RUN=$run"
+  echo "URL=http://127.0.0.1:$port"
+  echo "EVIDENCE=$EVIDENCE"
+}
+
+case "${1:-}" in
+  launch) shift; launch "$@" ;;
+  doctor) [ -n "${2:-}" ] || die "usage: ckv doctor RUN"; doctor "$2" ;;
+  drive) [ -n "${2:-}" ] || die "usage: ckv drive RUN"; NODE_PATH="$(npm root -g)" node "$(dirname "$0")/drive-live.js" "$2" "${3:-ckv throwaway}" ;;
+  cleanup) [ -n "${2:-}" ] || die "usage: ckv cleanup RUN"; cleanup "$2" ;;
+  *) sed -n '2,6p' "$0"; exit 2 ;;
+esac

@@ -1,0 +1,264 @@
+#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const { createInterface } = require('node:readline/promises');
+const clientPath = fs.existsSync(path.join(__dirname, '../src/client.js')) ? '../src/client.js' : '../client.js';
+const { createClient, request, resolveToken, CockpitError, loadConfig, resolveHost, newestSession, mergeChat } = require(clientPath);
+
+const HELP = `Usage: ck <command> [options]
+  ls [--all] [--all-hosts] [--json]            List chats, needs-you first
+  show <name> [--json]           Show chat and pending options
+  new [prompt] [--file F]        Create a chat
+      [--cwd D] [--model M] [--effort E] [--profile nondev|dev|dispatch]
+      [--branch B] [--title T] [--ultracode] [--provider P]
+  say <name> <text>|--file F|- [--force-append] [--queue] Send text
+    --queue allows running-turn input; a racing dialog can be approved. Humans only.
+  read <name> [--last N] [--screen] [--json]
+  wait <name> [--startup-grace 120s] [--timeout 30m] [--until idle,needs_you] [--json]
+  approve <name> <key|label> [--prompt ID] Answer a pending option
+  keys <name> <enter|esc|up|down|tab|y|n|1-9>
+  wrap|resume|kill <name> [--yes]  Kill requires confirmation
+  queue [--host H] | queue cancel|release <id>
+  peers ledger [--json]         Inspect the local replay ledger
+      [--clear-completed --principal X] Clear completed rows older than 24h
+  hosts [--json]                List host reachability
+Global: --host NAME|URL, --json, --help. CK_CONFIG overrides hosts.json.`;
+class UsageError extends Error {}
+function parse(argv) {
+  const flags = {}, args = [];
+  const booleans = new Set(['all', 'all-hosts', 'json', 'ultracode', 'screen', 'yes', 'help', 'force-append', 'queue', 'clear-completed']);
+  const values = new Set(['host', 'cwd', 'model', 'effort', 'profile', 'branch', 'title', 'provider', 'file', 'last', 'timeout', 'until', 'prompt', 'startup-grace', 'principal']);
+  let literal = false;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!literal && arg === '--') { literal = true; continue; }
+    if (!literal && arg.startsWith('--')) {
+      const [key, ...rest] = arg.slice(2).split('=');
+      if (booleans.has(key) && !rest.length) flags[key] = true;
+      else if (values.has(key)) {
+        const value = rest.length ? rest.join('=') : argv[++i];
+        if (value === undefined || value.startsWith('--')) throw new UsageError(`--${key} needs a value`);
+        flags[key] = value;
+      } else throw new UsageError(`Unknown option: ${arg}`);
+    } else args.push(arg);
+  }
+  return { flags, args };
+}
+function duration(value) {
+  const match = /^(\d+(?:\.\d+)?)(ms|s|m|h)?$/.exec(value);
+  const ms = match && Number(match[1]) * ({ ms: 1, s: 1000, m: 60000, h: 3600000 }[match[2] || 's']);
+  if (!ms || !Number.isFinite(ms)) throw new UsageError('Invalid timeout; use 30m, 10s, or 500ms');
+  return ms;
+}
+function age(value) {
+  const time = typeof value === 'number' ? value : Date.parse(value);
+  if (!time) return '-';
+  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
+  return seconds < 60 ? `${seconds}s` : seconds < 3600 ? `${Math.floor(seconds / 60)}m` : seconds < 86400 ? `${Math.floor(seconds / 3600)}h` : `${Math.floor(seconds / 86400)}d`;
+}
+const color = (text, code) => process.stdout.isTTY && !Object.hasOwn(process.env, 'NO_COLOR') ? `\x1b[${code}m${text}\x1b[0m` : text;
+function displayChat(chat) {
+  const state = chat.state || (chat.closed || chat.alive === false ? 'ended' : 'starting');
+  return `${chat.name}  ${state === 'needs_you' ? color(state, 33) : state}  ${chat.model || '-'}  ${path.basename(chat.cwd || '') || '-'}  ${age(chat.lastActivityAt || chat.createdAt)}${chat.pending?.title ? `  [NEEDS YOU: ${chat.pending.title}]` : ''}`;
+}
+function print(value, json, human) { process.stdout.write((json ? JSON.stringify(value) : human(value)) + '\n'); }
+async function resolveName(client, input, { exact = false } = {}) {
+  const name = input.startsWith('ck-') ? input : `ck-${input}`;
+  const records = await client.chats({ closed: true });
+  if (records.some(c => c.name === name)) return name;
+  if (exact) throw new CockpitError('not_found', `Chat not found: ${input}; this command requires an exact chat name`, 404);
+  const matches = records.filter(c => !c.closed && c.name.startsWith(name));
+  if (matches.length === 1) return matches[0].name;
+  if (matches.length > 1) throw new UsageError(`Ambiguous chat: ${input}. Candidates: ${matches.map(c => c.name).join(', ')}`);
+  throw new CockpitError('not_found', `Chat not found: ${input}`, 404);
+}
+async function readText(file, input) {
+  if (file !== undefined) {
+    try { return await fs.promises.readFile(file, 'utf8'); } catch (_) { throw new UsageError('Cannot read prompt file'); }
+  }
+  if (input === '-') { process.stdin.setEncoding('utf8'); let text = ''; for await (const chunk of process.stdin) text += chunk; return text; }
+  return input;
+}
+async function main() {
+  const { flags, args } = parse(process.argv.slice(2));
+  const command = args.shift();
+  if (flags.help || command === 'help' || !command) { console.log(HELP); return; }
+  const allowed = {
+    ls: ['all', 'all-hosts'], show: [], new: ['cwd', 'model', 'effort', 'profile', 'branch', 'title', 'ultracode', 'provider', 'file'],
+    say: ['file', 'force-append', 'queue'], read: ['last', 'screen'], wait: ['timeout', 'until', 'startup-grace'], approve: ['prompt'], keys: [], wrap: ['yes'], resume: ['yes'], kill: ['yes'], hosts: [], queue: [], peers: ['clear-completed', 'principal'],
+  };
+  if (!Object.hasOwn(allowed, command)) throw new UsageError(`Unknown command: ${command}`);
+  for (const flag of Object.keys(flags)) if (!['host', 'json'].includes(flag) && !allowed[command].includes(flag)) throw new UsageError(`--${flag} is not supported by ${command}`);
+  const arity = { ls: [0, 0], show: [1, 1], new: [0, 1], say: flags.file ? [1, 1] : [2, 2], read: [1, 1], wait: [1, 1], approve: [2, 2], keys: [2, 2], wrap: [1, 1], resume: [1, 1], kill: [1, 1], hosts: [0, 0], queue: [0, 2], peers: [1, 1] }[command];
+  if (args.length < arity[0] || args.length > arity[1]) throw new UsageError(`Wrong arguments for ${command}; see ck --help`);
+  if (command === 'new' && flags.file && args.length) throw new UsageError('Use a prompt or --file, not both');
+  if (flags.profile && !['dev', 'nondev', 'dispatch'].includes(flags.profile)) throw new UsageError('Invalid profile');
+  if (flags.last !== undefined && !/^\d+$/.test(flags.last)) throw new UsageError('--last must be a nonnegative integer');
+  if (command === 'queue' && args.length && (args.length !== 2 || !['cancel', 'release'].includes(args[0]) || !/^[a-f0-9-]{36}$/i.test(args[1]))) throw new UsageError('Use ck queue, ck queue cancel <id>, or ck queue release <id>');
+  if (command === 'peers') {
+    if (args[0] !== 'ledger') throw new UsageError('Use ck peers ledger [--clear-completed --principal X]');
+    if (flags.host) throw new UsageError('peers ledger manages the local host; --host is not supported');
+    if (!!flags['clear-completed'] !== !!flags.principal) throw new UsageError('--clear-completed and --principal X must be used together');
+  }
+  const config = loadConfig();
+  let localConnection;
+  async function local() {
+    if (!localConnection) { const host = resolveHost(config.default, { config }); localConnection = { host, token: await resolveToken(host, command === 'hosts' ? { timeoutMs: 3000, env: { ...process.env, CK_TOKEN_HOST: '' } } : {}) }; }
+    return localConnection;
+  }
+  async function localRequest(route, opts) { const { host, token } = await local(); return request(host.url, token, route, opts); }
+  async function peerRows() { const result = await localRequest('/api/peers'); return Array.isArray(result) ? result : result.peers || []; }
+  let selected = flags.host || process.env.CK_HOST || config.default;
+  const refIndex = ['show', 'say', 'read', 'wait', 'approve', 'keys', 'wrap', 'resume', 'kill'].includes(command) ? 0 : null;
+  const ref = refIndex === null ? (command === 'new' ? flags.cwd : null) : args[0];
+  const prefix = typeof ref === 'string' && /^([a-z][a-z0-9-]{0,15}):(.+)$/.exec(ref);
+  if (prefix) {
+    if (flags.host && flags.host !== prefix[1]) throw new UsageError('Host prefix conflicts with --host');
+    selected = prefix[1];
+    if (refIndex === null) flags.cwd = prefix[2]; else args[0] = prefix[2];
+  }
+  function queued(result) {
+    if (!result?.queued) return false;
+    print(result, flags.json, r => `queued ${r.queued} on ${r.host} (${r.reason})`);
+    process.exitCode = 7; return true;
+  }
+  if (command === 'hosts') {
+    let discovered = [];
+    const rows = await Promise.all(Object.entries(config.hosts).map(async ([name, host]) => {
+      try {
+        const token = await resolveToken({ ...host, name }, { timeoutMs: 3000, env: { ...process.env, CK_TOKEN_HOST: '' } });
+        if (name === config.default) {
+          try { const result = await request(host.url, token, '/api/peers', { timeoutMs: 3000 }); discovered = (Array.isArray(result) ? result : result.peers || []).filter(p => typeof p.alias === 'string'); }
+          catch (error) { if (error.status !== 404) throw error; await createClient({ baseUrl: host.url, token, timeoutMs: 3000 }).chats(); }
+        } else await createClient({ baseUrl: host.url, token, timeoutMs: 3000 }).chats();
+        return { name, url: host.url, default: name === config.default, reachable: true, error: null };
+      } catch (e) { return { name, url: host.url, default: name === config.default, reachable: false, error: e.code || 'server' }; }
+    }));
+    for (const peer of discovered) if (!config.hosts[peer.alias]?.url) rows.push({ name: peer.alias, via: 'local', status: peer.status, reachable: peer.status === 'online', default: false, error: peer.lastError || null });
+    print(rows, flags.json, rows => rows.map(h => `${h.name}${h.default ? '*' : ''}  ${h.via ? 'via local' : h.url}  ${h.status || (h.reachable ? 'online' : h.error)}`).join('\n'));
+    return;
+  }
+  if (command === 'peers') {
+    const clear = flags['clear-completed'];
+    const result = await localRequest('/api/peers/ledger' + (clear ? '/clear-completed' : ''), clear ? { method: 'POST', body: { principal: flags.principal } } : {});
+    print(result, flags.json, r => clear ? `Removed ${r.removed} completed rows older than 24h for ${flags.principal}` : [
+      `Replay ledger: ${r.total} rows; ${r.completed} completed; ${r.unknown} unknown`,
+      ...(r.principals || []).map(p => `${p.principal}  ${p.total} rows  ${p.completed} completed  ${p.unknown} unknown  oldest ${p.oldestAt ? new Date(p.oldestAt).toISOString() : '-'}`),
+      ...(r.oldestRows || []).map(row => `oldest ${row.principal}  ${row.id}  ${row.status}  ${new Date(row.createdAt).toISOString()}`),
+    ].join('\n'));
+    return;
+  }
+  if (command === 'queue') {
+    let route = '/api/peers/queue';
+    if (args.length) route += `/${encodeURIComponent(args[1])}${args[0] === 'release' ? '/release' : ''}`;
+    else if (flags.host) route += `?alias=${encodeURIComponent(flags.host)}`;
+    const result = await localRequest(route, args.length ? { method: args[0] === 'release' ? 'POST' : 'DELETE', ...(args[0] === 'release' ? { body: {} } : {}) } : {});
+    print(result, flags.json, r => args.length ? 'ok' : (r.items || []).map(i => `${i.id}  ${i.alias || i.host}  ${i.kind}  ${i.status}  ${i.preview || ''}`).join('\n')); return;
+  }
+  let host, token, peer;
+  if (config.hosts[selected]?.url || /^https?:\/\//.test(selected)) { host = resolveHost(selected, { config }); token = await resolveToken(host); }
+  else {
+    if (!(await peerRows()).some(p => p.alias === selected)) throw new UsageError(`Unknown host: ${selected}`);
+    ({ host, token } = await local()); peer = selected;
+  }
+  if (peer && command === 'say' && (flags.queue || flags['force-append'])) throw new UsageError('--queue and --force-append are only available on the chat’s own host');
+  if (peer && command === 'keys') throw new UsageError('keys is not available through peers');
+  if (command === 'new' && selected === config.default && flags.cwd && /^[a-z0-9][a-z0-9-]*$/.test(flags.cwd)) {
+    let directory = false; try { directory = fs.statSync(flags.cwd).isDirectory(); } catch (_) {}
+    if (!directory) throw new UsageError('workspace aliases are resolved only on peers; pass a path for the local host or use <peer>:<alias>');
+  }
+  const client = createClient({ baseUrl: host.url, token, peer, timeoutMs: peer ? 35000 : command === 'new' || command === 'resume' ? 120000 : 15000 });
+  if (command === 'ls') {
+    if (flags['all-hosts'] && (await peerRows()).length) {
+      const fleet = await localRequest(`/api/fleet${flags.all ? '?closed=1' : ''}`);
+      const rows = fleet.chats.map(c => mergeChat(c, newestSession(fleet.sessions.filter(s => s.host === c.host), c.name))).sort((a, b) => Number(b.state === 'needs_you') - Number(a.state === 'needs_you') || a.name.localeCompare(b.name));
+      print(rows, flags.json, rows => rows.map(c => `${c.host}  ${displayChat(c)}`).join('\n')); return;
+    }
+    const [records, sessions] = await Promise.all([client.chats({ closed: !!flags.all }), client.sessions()]);
+    const rows = records.map(c => mergeChat(c, newestSession(sessions, c.name))).sort((a, b) => Number(b.state === 'needs_you') - Number(a.state === 'needs_you') || a.name.localeCompare(b.name));
+    print(rows, flags.json, rows => rows.map(displayChat).join('\n')); return;
+  }
+  if (command === 'new') {
+    const opts = {};
+    for (const key of allowed.new) if (key !== 'file' && flags[key] !== undefined) opts[key] = flags[key];
+    let text = await readText(flags.file, args[0]);
+    if (flags.file !== undefined && opts.ultracode) { text = `ultracode\n\n${text}`; }
+    if (flags.file === undefined && text !== undefined) opts.prompt = text;
+    const chat = await client.create(opts);
+    if (queued(chat)) { if (flags.file !== undefined) process.stderr.write('ck: create queued; file not sent. After delivery, use ck say <peer>:<chat> --file.\n'); return; }
+    if (chat.pendingApproval) {
+      print(chat, flags.json, c => `pending approval ${c.pendingApproval} on ${peer || selected}`);
+      if (flags.file !== undefined) process.stderr.write('ck: awaiting approval; file not sent. After approval and creation, use ck say <peer>:<chat> --file.\n');
+      return;
+    }
+    if (flags.file !== undefined) {
+      const deadline = Date.now() + 120000;
+      try {
+        for (;;) {
+          if (Date.now() >= deadline) throw new CockpitError('conflict', 'readiness timeout after 120 s: busy', 409);
+          try {
+            await client.inputReady(chat.name, { timeoutMs: Math.max(1, Math.min(15000, deadline - Date.now())) });
+            break;
+          } catch (error) {
+            if (error.message !== 'busy' || Date.now() >= deadline) throw error;
+          }
+          await new Promise(resolve => setTimeout(resolve, Math.min(1000, Math.max(0, deadline - Date.now()))));
+        }
+        const sent = await client.say(chat.name, text, { paste: true });
+        if (queued(sent)) return;
+      } catch (error) {
+        let cleanup = 'orphan chat killed';
+        try { await client.kill(chat.name); } catch (killError) { cleanup = `orphan cleanup failed: ${killError.message}`; }
+        throw new CockpitError('conflict', `Chat ${chat.name}: ${error.message}; ${cleanup}`, 409);
+      }
+    }
+    print(chat, flags.json, c => c.name); return;
+  }
+  let name;
+  try {
+    name = peer && ['say', 'approve'].includes(command) && /^ck-[a-z0-9-]{1,40}$/.test(args[0]) ? args[0] : await resolveName(client, args[0], { exact: ['approve', 'kill', 'wrap', 'resume'].includes(command) });
+  } catch (error) { if (peer && command === 'approve' && error.code === 'offline') error.message = 'peer offline; approvals are never queued'; throw error; }
+  if (command === 'show') {
+    print(await client.chat(name), flags.json, c => displayChat(c) + (c.pending?.options?.length ? '\n' + c.pending.options.map(o => `  ${o.key}  ${o.label}`).join('\n') : '')); return;
+  }
+  if (command === 'read') {
+    const last = flags.last === undefined ? undefined : Number(flags.last);
+    if (flags.screen) print(await client.screen(name, { lines: last }), flags.json, text => text.trimEnd());
+    else print(await client.messages(name, { last }), flags.json, turns => turns.map(t => `${t.role}: ${(t.blocks || []).map(b => b.text || (b.type === 'tool' ? `[${b.name || 'tool'}]` : '')).filter(Boolean).join('\n')}`).join('\n\n'));
+    return;
+  }
+  if (command === 'wait') {
+    const result = await client.wait(name, { ...(flags.timeout ? { timeoutMs: duration(flags.timeout) } : {}), ...(flags.until ? { until: flags.until.split(',') } : {}), ...(flags['startup-grace'] ? { startupGraceMs: duration(flags['startup-grace']) } : {}) });
+    print(result, flags.json, r => `${name}  ${r.state}  ${Math.round(r.waitedMs / 1000)}s${r.pending?.title ? `  ${r.pending.title}` : ''}`); return;
+  }
+  let result;
+  if (command === 'say') {
+    const text = await readText(flags.file, args[1]);
+    result = await client.say(name, text, { paste: flags.file !== undefined || /[\r\n]/.test(text) || text.length > 1000, forceAppend: !!flags['force-append'], queue: !!flags.queue });
+  } else if (command === 'approve') {
+    try { result = await client.approve(name, args[1], { promptId: flags.prompt }); }
+    catch (error) { if (peer && error.code === 'offline') error.message = 'peer offline; approvals are never queued'; throw error; }
+  }
+  else if (command === 'keys') {
+    if (!/^(enter|esc|up|down|tab|y|n|[1-9])$/.test(args[1])) throw new UsageError('Unsupported key');
+    result = await client.keys(name, args[1]);
+  } else {
+    if (command === 'kill' && !flags.yes) {
+      if (!process.stdin.isTTY || !process.stderr.isTTY) throw new UsageError('kill requires --yes when not interactive');
+      const rl = createInterface({ input: process.stdin, output: process.stderr });
+      let answer;
+      try { answer = await rl.question(`Kill ${name}? [y/N] `); } finally { rl.close(); }
+      if (!/^y(es)?$/i.test(answer.trim())) return;
+    }
+    result = await client[command](name);
+  }
+  if (queued(result)) return;
+  print(result, flags.json, () => `${name}  ${command === 'kill' ? 'closed' : 'ok'}`);
+}
+main().catch(error => {
+  const exit = error instanceof UsageError ? 2 : ({ auth: 3, not_found: 4, offline: 5, conflict: 6, bad_request: 2 }[error.code] || 1);
+  // No config or credentials are included in errors or machine output.
+  const hint = error.message === 'busy' ? '; use ck wait first, or --queue' : error.status === 409 && error.message === 'approval pending' ? '; use ck approve to answer the pending dialog' : error.message === 'draft present' ? '; use ck say --force-append to append to the draft' : '';
+  process.stderr.write(`ck: ${error.message}${hint}\n`);
+  process.exitCode = exit;
+});

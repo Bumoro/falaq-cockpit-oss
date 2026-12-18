@@ -1,9 +1,11 @@
+const { stopServer } = require('./_server-helper');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3906;
@@ -18,7 +20,7 @@ test('/api/autowrap is token-gated and POST merges without losing other config',
     stdio: 'ignore',
   });
   try {
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await waitForServer(BASE, srv);
     assert.equal((await fetch(`${BASE}/api/autowrap`)).status, 403);
     const token = await (await fetch(`${BASE}/api/token`)).text();
     const headers = { 'x-cockpit-token': token, 'Content-Type': 'application/json' };
@@ -33,7 +35,7 @@ test('/api/autowrap is token-gated and POST merges without losing other config',
       autoWrap: { enabled: false, thresholdPct: 0.72, autoRestart: true },
     });
   } finally {
-    srv.kill();
+    await stopServer(srv);
     fs.rmSync(state, { recursive: true, force: true });
   }
 });
@@ -41,7 +43,7 @@ test('/api/autowrap is token-gated and POST merges without losing other config',
 test('server session feed identifies high-context Codex cards for the non-Claude autowrap guard', async () => {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'srv-autowrap-provider-'));
   const codexDir = fs.mkdtempSync(path.join(os.tmpdir(), 'srv-autowrap-codex-'));
-  const dayDir = path.join(codexDir, '2026', '07', '19');
+  const dayDir = path.join(codexDir, 'sessions', '2026', '07', '19');
   fs.mkdirSync(dayDir, { recursive: true });
   const lines = [
     { type: 'session_meta', payload: { id: 'codex-high', cwd: state, originator: 'cli' } },
@@ -54,13 +56,13 @@ test('server session feed identifies high-context Codex cards for the non-Claude
     stdio: 'ignore',
   });
   try {
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await waitForServer(`http://localhost:${port}`, srv);
     const sessions = await (await fetch(`http://localhost:${port}/api/sessions`)).json();
     const codex = sessions.find(s => s.sessionId === 'codex-high');
     assert.equal(codex.provider, 'codex');
     assert.equal(codex.context.pct, 0.95);
   } finally {
-    srv.kill();
+    await stopServer(srv);
     fs.rmSync(state, { recursive: true, force: true });
     fs.rmSync(codexDir, { recursive: true, force: true });
   }

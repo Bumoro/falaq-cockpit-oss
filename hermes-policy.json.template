@@ -1,0 +1,24 @@
+{
+  "workspaces": {
+    "client-os": {"host": "mini", "path": "/Volumes/Work/dev/client-os"},
+    "pixel-saas": {"host": "mini", "path": "/Volumes/Work/dev/falaq-pixel-saas"},
+    "cockpit": {"host": "mini", "path": "/Volumes/Work/dev/falaq-cockpit"},
+    "automation": {"host": "mini", "path": "/Volumes/Work/falaq-automation"},
+    "laptop:client-os": {"host": "laptop", "alias": "client-os"},
+    "laptop:pixel-saas": {"host": "laptop", "alias": "pixel-saas"},
+    "laptop:cockpit": {"host": "laptop", "alias": "cockpit"},
+    "laptop:automation": {"host": "laptop", "alias": "automation"}
+  },
+  "defaults": {"model": "sonnet", "codexModel": "gpt-6-astra", "codexEffort": "medium", "effort": "medium", "profile": "nondev"},
+  "allowModels": ["haiku", "sonnet", "opus"],
+  "allowCodexModels": ["gpt-6-astra", "gpt-6.1-sol"],
+  "codex": {"access": "full"},
+  "caps": {"createsPerDay": 10, "liveHermesChats": 4, "weeklyUsageStopPct": 85, "callsPerMinute": 60},
+  "readMaxChars": 8000,
+  "approvals": {
+    "autonomous": "readonly",
+    "omarReply": "off"
+  },
+  "privacy": {"hideOmarPrompts": true},
+  "prompting": {"omarDevChats": "refuse"}
+}

@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawn, execFileSync } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const transcript = require('./transcript.js');
 
 const STOP = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'the', 'to', 'task', 'work']);
@@ -154,18 +154,36 @@ class DuplicateDetector {
   }
 }
 
+const gitArgs = cwd => ['-C', cwd, 'rev-parse', '--git-common-dir', '--show-toplevel', '--abbrev-ref', 'HEAD'];
+function gitCached(cwd) {
+  const cached = gitCache.get(cwd);
+  return cached && Date.now() - cached.at < 10 * 60 * 1000 ? cached : null;
+}
+function recordGit(cwd, stdout) {
+  let value = {};
+  try {
+    const [common, repoRoot, branch] = String(stdout).trim().split('\n');
+    const repoKey = fs.realpathSync(path.resolve(cwd, common));
+    value = repoKey && branch && branch !== 'HEAD' ? { repoKey, repoRoot, branch } : {};
+  } catch (e) {}
+  gitCache.set(cwd, { at: Date.now(), value });
+  return value;
+}
 function gitMetadata(cwd) {
   if (!cwd) return {};
-  const cached = gitCache.get(cwd);
-  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.value;
-  try {
-    const lines = execFileSync('git', ['-C', cwd, 'rev-parse', '--git-common-dir', '--show-toplevel', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 750, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n');
-    const [common, repoRoot, branch] = lines;
-    const repoKey = fs.realpathSync(path.resolve(cwd, common));
-    const value = repoKey && branch && branch !== 'HEAD' ? { repoKey, repoRoot, branch } : {};
-    gitCache.set(cwd, { at: Date.now(), value });
-    return value;
-  } catch (e) { gitCache.set(cwd, { at: Date.now(), value: {} }); return {}; }
+  const cached = gitCached(cwd);
+  if (cached) return cached.value;
+  let stdout = '';
+  try { stdout = execFileSync('git', gitArgs(cwd), { encoding: 'utf8', timeout: 750, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) {}
+  return recordGit(cwd, stdout);
+}
+// The duplicate sweep warms the cache with this first, so enrichSession never spawns git synchronously.
+function gitMetadataAsync(cwd) {
+  if (!cwd) return Promise.resolve({});
+  const cached = gitCached(cwd);
+  if (cached) return Promise.resolve(cached.value);
+  return new Promise(resolve => execFile('git', gitArgs(cwd), { encoding: 'utf8', timeout: 750 },
+    (err, stdout) => resolve(recordGit(cwd, err ? '' : stdout))));
 }
 
 function enrichSession(session, now = Date.now()) {
@@ -301,7 +319,7 @@ function saveKillSession(options) {
       return { status: 500, savedPath, killed: false, reason: 'The log was saved, but the kill could not be verified (no liveness check available).' };
     }
     let stillAlive;
-    try { stillAlive = chatsMod.isAlive(chatName); }
+    try { stillAlive = chatsMod.isAlive(chatName, { fresh: true }); }
     catch (e) { return { status: 500, savedPath, killed: false, reason: 'The log was saved, but the kill could not be verified: ' + e.message }; }
     if (stillAlive) return { status: 500, savedPath, killed: false, reason: 'The log was saved, but the session is still alive after the kill attempt.' };
     return { status: 200, savedPath, killed: true, alreadyEnded: false, handle };
@@ -318,7 +336,7 @@ function saveKillSession(options) {
   const safeTmuxName = chatsMod.NAME_RE && chatsMod.NAME_RE.test(chatName);
   let tmuxAlive = false;
   if (safeTmuxName && typeof chatsMod.isAlive === 'function') {
-    try { tmuxAlive = chatsMod.isAlive(chatName); } catch (e) { tmuxAlive = false; }
+    try { tmuxAlive = chatsMod.isAlive(chatName, { fresh: true }); } catch (e) { tmuxAlive = false; }
   }
   if (tmuxAlive) {
     try {
@@ -371,6 +389,6 @@ function saveKillSession(options) {
 }
 
 module.exports = {
-  DuplicateDetector, pairKey, titleOverlap, structuralPairs, parseConfirmation, gitMetadata, enrichSession,
+  DuplicateDetector, pairKey, titleOverlap, structuralPairs, parseConfirmation, gitMetadata, gitMetadataAsync, enrichSession,
   saveKillSession, saveLog, sessionInPairs, SESSION_ID_RE, MAX_TRANSCRIPT_BYTES,
 };

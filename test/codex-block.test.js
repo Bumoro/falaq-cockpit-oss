@@ -34,7 +34,7 @@ function count(timestamp, total) {
   };
 }
 
-test('blockUsage subtracts the last cumulative value strictly before start from the last at end', () => {
+test('blockUsage subtracts the last cumulative value strictly before start from the last at end', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-'));
   const codex = freshCodex(root);
   writeRollout(root, '2026-07-23', 'one', [
@@ -45,7 +45,7 @@ test('blockUsage subtracts the last cumulative value strictly before start from 
     count('2026-07-23T15:00:01.000Z', 900),
   ]);
 
-  assert.deepEqual(codex.blockUsage(
+  assert.deepEqual(await codex.blockUsage(
     '2026-07-23T10:00:00.000Z',
     '2026-07-23T15:00:00.000Z',
   ), {
@@ -56,7 +56,7 @@ test('blockUsage subtracts the last cumulative value strictly before start from 
   });
 });
 
-test('blockUsage sums rollouts across midnight and clamps a reset cumulative counter to zero', () => {
+test('blockUsage sums rollouts across midnight and clamps a reset cumulative counter to zero', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-midnight-'));
   const codex = freshCodex(root);
   writeRollout(root, '2026-07-22', 'yesterday', [
@@ -73,11 +73,11 @@ test('blockUsage sums rollouts across midnight and clamps a reset cumulative cou
     count('2026-07-23T01:00:00.000Z', 100),
   ]);
 
-  const usage = codex.blockUsage('2026-07-22T22:00:00.000Z', '2026-07-23T02:00:00.000Z');
+  const usage = await codex.blockUsage('2026-07-22T22:00:00.000Z', '2026-07-23T02:00:00.000Z');
   assert.equal(usage.totalTokens, 700 + 225 + 0);
 });
 
-test('blockUsage skips malformed telemetry and returns null when no valid totals exist', () => {
+test('blockUsage skips malformed telemetry and returns null when no valid totals exist', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-bad-'));
   const codex = freshCodex(root);
   writeRollout(root, '2026-07-23', 'bad', [
@@ -86,8 +86,8 @@ test('blockUsage skips malformed telemetry and returns null when no valid totals
     count('2026-07-23T12:00:00.000Z', '10'),
     { timestamp: '2026-07-23T12:30:00.000Z', type: 'event_msg', payload: { type: 'other' } },
   ]);
-  assert.equal(codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z'), null);
-  assert.equal(codex.blockUsage('bad', '2026-07-23T15:00:00.000Z'), null);
+  assert.equal(await codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z'), null);
+  assert.equal(await codex.blockUsage('bad', '2026-07-23T15:00:00.000Z'), null);
 });
 
 test('usage refresh derives codexBlock from rollouts while preserving Claude ccusage block', (t, done) => {
@@ -130,17 +130,17 @@ fi
   });
 });
 
-test('a rollout whose telemetry all predates the window yields null, not a zero block', () => {
+test('a rollout whose telemetry all predates the window yields null, not a zero block', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-'));
   const codex = freshCodex(root);
   writeRollout(root, '2026-07-23', 'stale', [
     count('2026-07-23T06:00:00.000Z', 300),
     count('2026-07-23T08:30:00.000Z', 500),
   ]);
-  assert.equal(codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z', { root }), null);
+  assert.equal(await codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z', { root }), null);
 });
 
-test('a session started the previous day is found via the one-day lookback dir', () => {
+test('a session started the previous day is found via the one-day lookback dir', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-'));
   const codex = freshCodex(root);
   // Rollout file lives in its session-start date dir (07-22) but emits inside the 07-23 window.
@@ -148,6 +148,65 @@ test('a session started the previous day is found via the one-day lookback dir',
     count('2026-07-22T20:00:00.000Z', 1000),
     count('2026-07-23T11:00:00.000Z', 1600),
   ]);
-  const res = codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z', { root });
+  const res = await codex.blockUsage('2026-07-23T10:00:00.000Z', '2026-07-23T15:00:00.000Z', { root });
   assert.equal(res.totalTokens, 600);
+});
+
+// The pre-cache implementation: whole-file read, every line parsed. Golden for the cached readers.
+function referenceTokens(file, startMs, endMs) {
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+  let before = 0, beforeAt = -Infinity, throughEnd = null, throughEndAt = -Infinity, saw = false;
+  for (const line of raw.split('\n')) {
+    let o; try { o = JSON.parse(line); } catch (e) { continue; }
+    const p = o && o.payload, total = p && p.type === 'token_count' && p.info && p.info.total_token_usage && p.info.total_token_usage.total_tokens;
+    const at = Date.parse(o && o.timestamp);
+    if (!Number.isFinite(total) || total < 0 || !Number.isFinite(at) || at > endMs) continue;
+    if (at >= throughEndAt) { throughEnd = total; throughEndAt = at; }
+    if (at < startMs && at >= beforeAt) { before = total; beforeAt = at; } else if (at >= startMs) saw = true;
+  }
+  return throughEnd === null || !saw ? null : Math.max(0, throughEnd - before);
+}
+
+test('cached odometer reads match a whole-file parse through appends, partial lines, shrink and replacement', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-cache-'));
+  const codex = freshCodex(root);
+  const start = Date.parse('2026-07-23T10:00:00.000Z'), end = Date.parse('2026-07-23T15:00:00.000Z');
+  const file = writeRollout(root, '2026-07-23', 'grow', [count('2026-07-23T09:00:00.000Z', 50), 'not json', count('2026-07-23T11:00:00.000Z', 80)]);
+  const check = async label => {
+    const expected = referenceTokens(file, start, end);
+    const usage = await codex.blockUsage(start, end);
+    assert.equal(usage === null ? null : usage.totalTokens, expected, label);
+  };
+  await check('initial');
+  fs.appendFileSync(file, JSON.stringify(count('2026-07-23T12:00:00.000Z', 300)));
+  await check('unterminated last line');
+  fs.appendFileSync(file, '\n' + JSON.stringify(count('2026-07-23T14:00:00.000Z', 420)) + '\n');
+  await check('appended');
+  fs.writeFileSync(file, JSON.stringify(count('2026-07-23T13:00:00.000Z', 7)) + '\n');
+  await check('shrunk');
+  const other = path.join(root, 'other.jsonl');
+  fs.writeFileSync(other, [count('2026-07-23T11:00:00.000Z', 10), count('2026-07-23T12:00:00.000Z', 1000), count('2026-07-23T13:00:00.000Z', 99999)].map(r => JSON.stringify(r)).join('\n') + '\n');
+  fs.renameSync(other, file);
+  await check('replaced');
+});
+
+test('odometer reads touch only appended bytes, in bounded chunks', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-block-incr-'));
+  const codex = freshCodex(root);
+  const start = Date.parse('2026-07-23T10:00:00.000Z'), end = Date.parse('2026-07-23T15:00:00.000Z');
+  const filler = { timestamp: '2026-07-23T11:00:00.000Z', type: 'event_msg', payload: { type: 'agent_message', message: 'x'.repeat(4000) } };
+  writeRollout(root, '2026-07-23', 'big', [count('2026-07-23T10:30:00.000Z', 10), ...Array(700).fill(filler), count('2026-07-23T14:30:00.000Z', 510)]);
+  const reads = [];
+  const open = fs.promises.open;
+  t.mock.method(fs.promises, 'open', async (...args) => {
+    const handle = await open(...args), original = handle.read.bind(handle);
+    handle.read = (buffer, offset, length, position) => { reads.push(length); return original(buffer, offset, length, position); };
+    return handle;
+  });
+  assert.equal((await codex.blockUsage(start, end)).totalTokens, 510);
+  assert.ok(reads.length >= 3 && reads.every(length => length <= 1024 * 1024), 'a 2.8 MB rollout is read in 1 MB chunks');
+  reads.length = 0;
+  assert.equal((await codex.blockUsage(start, end)).totalTokens, 510);
+  assert.deepEqual(reads, [], 'an unchanged rollout is not re-read');
 });

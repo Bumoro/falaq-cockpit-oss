@@ -10,7 +10,7 @@ function setup() {
   fs.mkdirSync(path.join(root, 'conversations'), { recursive: true });
   fs.mkdirSync(path.join(root, 'log'), { recursive: true });
   fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({
-    clientMap: { 'sample-project': 'Sample' },
+    clientMap: { 'wave-two': 'Falaq' },
   }));
   process.env.COCKPIT_DIR = state;
   delete require.cache[require.resolve('../providers/antigravity.js')];
@@ -70,13 +70,13 @@ test('a live CLI log correlates workspace and client without reading DB contents
   writeDb(root, id, now - 1000);
   writeLog(root, 'cli-live.log', [
     'I server.go] Creating CLI server backend',
-    'I manager.go] Initializing CLI store manager for workspace /Users/o/sample-project',
+    'I manager.go] Initializing CLI store manager for workspace /Users/o/falaq-wave-two',
     `I server.go] Starting conversation update stream for ${id}`,
   ], now);
 
   const [session] = antigravity.activeSessions({ root, now, freshMs: 180_000 });
-  assert.equal(session.cwd, '/Users/o/sample-project');
-  assert.equal(session.client, 'Sample');
+  assert.equal(session.cwd, '/Users/o/falaq-wave-two');
+  assert.equal(session.client, 'Falaq');
 });
 
 test('a matching newer stop marker promptly suppresses an otherwise fresh DB', () => {

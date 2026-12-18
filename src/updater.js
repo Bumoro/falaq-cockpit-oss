@@ -57,7 +57,7 @@ function readStateFile(file) {
 function writeStateFile(file, state) {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = `${file}.tmp`;
+    const temp = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n');
     fs.renameSync(temp, file);
     return true;
@@ -79,12 +79,59 @@ function defaultRunGit(repo, args, options) {
   });
 }
 
-function defaultSpawnDeploy(repo) {
-  const child = spawn(path.join(repo, 'deploy.sh'), [], { cwd: repo, detached: true, stdio: 'ignore' });
-  // A detached deploy may fail after this server has already returned the API response. An
-  // error listener keeps that asynchronous failure from becoming an uncaught exception.
-  child.on('error', () => {});
-  child.unref();
+function defaultSpawnDeploy(repo, stateDir) {
+  // The supervisor survives deploy.sh restarting this server, including failures after restart.
+  const startedAt = readStateFile(path.join(stateDir, 'update-state.json')).updateStartedAt;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [__filename, '--deploy', repo, stateDir, String(startedAt)], {
+      cwd: repo, detached: true, stdio: 'ignore',
+    });
+    child.once('error', reject);
+    child.once('spawn', () => { child.unref(); resolve(); });
+  });
+}
+
+function superviseDeploy(repo, stateDir, startedAt) {
+  const file = path.join(stateDir, 'update-state.json');
+  const initial = readStateFile(file);
+  if (String(initial.updateStartedAt) !== startedAt) return;
+  const running = { updateStartedAt: initial.updateStartedAt, deployPending: true, supervisorPid: process.pid };
+  writeStateFile(path.join(stateDir, 'update-deploy-result.json'), running);
+  writeStateFile(file, { ...initial, ...running });
+  const finish = (exitCode, signal, error) => {
+    const prior = readStateFile(file);
+    if (String(prior.updateStartedAt) !== startedAt) return;
+    const failed = exitCode !== 0;
+    const result = {
+      updateStartedAt: prior.updateStartedAt, deployPending: false, exitCode,
+      ...(failed ? {
+        status: 'failed', error: sanitizeText(error && (error.code || error.message) || signal || `deploy.sh exited ${exitCode}`),
+        lastUpdate: { status: 'failed', from: prior.from, to: prior.to, at: prior.updateStartedAt, exitCode },
+      } : {}),
+    };
+    // A concurrent check cannot erase this completion receipt with its older snapshot.
+    writeStateFile(path.join(stateDir, 'update-deploy-result.json'), result);
+    const latest = readStateFile(file);
+    if (String(latest.updateStartedAt) === startedAt) writeStateFile(file, { ...latest, ...result });
+  };
+  let log;
+  try {
+    const logFile = path.join(stateDir, 'update-deploy.log');
+    try {
+      if (fs.statSync(logFile).size > 1024 * 1024) {
+        fs.chmodSync(logFile, 0o600);
+        fs.renameSync(logFile, logFile + '.1');
+      }
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    log = fs.openSync(logFile, 'a', 0o600);
+    fs.fchmodSync(log, 0o600);
+    const child = spawn(path.join(repo, 'deploy.sh'), [], {
+      cwd: repo, stdio: ['ignore', log, log], env: { ...process.env, CK_MIRROR_DIR: stateDir },
+    });
+    child.once('error', error => finish(null, null, error));
+    child.once('exit', (code, signal) => finish(code, signal));
+  } catch (error) { finish(null, null, error); }
+  finally { if (log !== undefined) fs.closeSync(log); }
 }
 
 class Updater {
@@ -101,7 +148,11 @@ class Updater {
     this._queue = Promise.resolve();
   }
 
-  readState() { return readStateFile(this.file); }
+  readState() {
+    const state = readStateFile(this.file);
+    const result = readStateFile(path.join(this.stateDir, 'update-deploy-result.json'));
+    return state.updateStartedAt !== undefined && state.updateStartedAt === result.updateStartedAt && (!result.deployPending || state.status === 'started') ? { ...state, ...result } : state;
+  }
   getState() { return this.readState(); }
 
   _write(state) {
@@ -170,7 +221,13 @@ class Updater {
   _reconcile(prior, currentHead) {
     if (!prior || prior.status !== 'started' || !prior.to) return prior && prior.lastUpdate;
     const at = Number(prior.updateStartedAt) || 0;
-    if (currentHead === prior.to && this.bootAt > at) return { status: 'ok', from: prior.from, to: prior.to, at };
+    if (prior.deployPending && Number.isInteger(prior.supervisorPid) && prior.supervisorPid > 0) {
+      if (this.now() - at >= 2 * 60 * 60 * 1000) return { status: 'failed', from: prior.from, to: prior.to, at, exitCode: null };
+      try { process.kill(prior.supervisorPid, 0); return prior.lastUpdate; }
+      catch (error) { if (error.code === 'EPERM') return prior.lastUpdate; }
+      return { status: 'failed', from: prior.from, to: prior.to, at, exitCode: null };
+    }
+    if (!prior.deployPending && currentHead === prior.to && this.bootAt > at) return { status: 'ok', from: prior.from, to: prior.to, at };
     if (this.now() - at > 10 * 60 * 1000) return { status: 'failed', from: prior.from, to: prior.to, at };
     return prior.lastUpdate;
   }
@@ -180,13 +237,15 @@ class Updater {
       const repo = this._repo();
       if (!repo) return this._write({ status: 'no-repo' });
       try {
-        const prior = this.readState();
         const inspected = await this._inspect(repo, true);
+        const prior = this.readState();
         const decision = decideUpdate(inspected);
         const lastUpdate = this._reconcile(prior, inspected.current);
         const stillStarted = prior.status === 'started' && lastUpdate === prior.lastUpdate;
+        const newlyFailed = prior.status === 'started' && !stillStarted && lastUpdate && lastUpdate.status === 'failed';
         const state = this._write({
-          ...(stillStarted ? { status: 'started', updateStartedAt: prior.updateStartedAt, from: prior.from, to: prior.to } : {}),
+          ...(stillStarted || prior.status === 'failed' || newlyFailed ? prior : {}),
+          ...(newlyFailed ? { status: 'failed', deployPending: false, exitCode: lastUpdate.exitCode ?? null } : {}),
           ...(lastUpdate ? { lastUpdate } : {}),
           checkedAt: this.now(),
           behind: decision.behind,
@@ -200,7 +259,9 @@ class Updater {
         });
         return this.auto && decision.canApply ? this._applyUpdate(repo) : state;
       } catch (e) {
-        return this._write({ checkedAt: this.now(), status: 'error', error: sanitizeText(e && (e.stderr || e.message) || e) || 'update check failed' });
+        const prior = this.readState();
+        return this._write({ ...prior, checkedAt: this.now(), status: ['started', 'failed'].includes(prior.status) ? prior.status : 'error',
+          error: sanitizeText(e && (e.stderr || e.message) || e) || 'update check failed' });
       }
     });
   }
@@ -215,18 +276,33 @@ class Updater {
 
   async _applyUpdate(repo) {
     try {
-      const prior = this.readState();
+      let prior = this.readState();
+      if (prior.status === 'started' && prior.deployPending) {
+        const lastUpdate = this._reconcile(prior, prior.current);
+        if (lastUpdate === prior.lastUpdate) return prior;
+        prior = this._write({ ...prior, status: 'failed', deployPending: false, lastUpdate, exitCode: lastUpdate.exitCode ?? null });
+      }
+      if (prior.status === 'failed' && Number.isInteger(prior.supervisorPid) && prior.supervisorPid > 0) {
+        let alive = true;
+        try { process.kill(prior.supervisorPid, 0); }
+        catch (error) { if (error.code === 'ESRCH') alive = false; }
+        // Refuse even an unverifiable PID: retry only once the old supervisor is gone.
+        if (alive) return this._write({ ...prior, error: 'Previous deploy supervisor may still be alive; retry refused until it exits' });
+      }
       const inspected = await this._inspect(repo, false);
+      prior = this.readState();
+      if (prior.status === 'started' && prior.deployPending && this._reconcile(prior, inspected.current) === prior.lastUpdate) return prior;
       const decision = decideUpdate(inspected);
       if (!decision.canApply) {
         const blocked = decision.blocked || 'up-to-date';
         // repo already pulled but the detached deploy died → allow a redeploy retry
         if (blocked === 'up-to-date' && !decision.dirty && prior.lastUpdate && prior.lastUpdate.status === 'failed') {
           const started = this._write({
-            ...prior, status: 'started', updateStartedAt: this.now(),
+            ...prior, status: 'started', updateStartedAt: Math.max(this.now(), (Number(prior.updateStartedAt) || 0) + 1), deployPending: true,
+            error: undefined, exitCode: undefined, supervisorPid: undefined,
             from: inspected.current, to: inspected.current,
           });
-          this.spawnDeploy(repo);
+          await this.spawnDeploy(repo, this.stateDir);
           return started;
         }
         return this._write({
@@ -237,19 +313,22 @@ class Updater {
         });
       }
       const started = this._write({
-        ...this.readState(), status: 'started', updateStartedAt: this.now(),
+        ...prior, status: 'started', updateStartedAt: Math.max(this.now(), (Number(prior.updateStartedAt) || 0) + 1), deployPending: true,
+        error: undefined, exitCode: undefined, supervisorPid: undefined,
         from: inspected.current, to: inspected.latest,
       });
-      // final invariant immediately before the pull — the tree may have gone dirty since inspect
-      if (await this._git(repo, ['status', '--porcelain'])) throw new Error('working tree changed during update — aborted before pull');
-      await this._git(repo, ['pull', '--ff-only']);
-      this.spawnDeploy(repo);
+      // final invariant immediately before the merge — the tree may have gone dirty since inspect
+      if (await this._git(repo, ['status', '--porcelain'])) throw new Error('working tree changed during update — aborted before merge');
+      // Fetch-free: deploy exactly the inspected commit, never one that landed after it was shown.
+      await this._git(repo, ['merge', '--ff-only', inspected.latest]);
+      await this.spawnDeploy(repo, this.stateDir);
       return started;
     } catch (e) {
       const failed = { ...this.readState() };
       delete failed.updateStartedAt;
       delete failed.from;
       delete failed.to;
+      delete failed.deployPending;
       return this._write({ ...failed, status: 'error', error: sanitizeText(e && (e.stderr || e.message) || e) || 'update failed' });
     }
   }
@@ -266,3 +345,7 @@ module.exports = {
   sanitizeText,
   defaultRunGit,
 };
+
+if (require.main === module && process.argv[2] === '--deploy') {
+  superviseDeploy(process.argv[3], process.argv[4], process.argv[5]);
+}

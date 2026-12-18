@@ -1,10 +1,14 @@
 {
+  "alwaysOn": false,
+  "remotePort": 3848,
+  "pairHost": "",
   "clientMap": {
     "my-repo-dir-name": "Display Name",
     "example-client": "Example Client"
   },
   "autoWrap": { "enabled": false, "thresholdPct": 0.50, "autoRestart": false },
   "usage": { "weeklyTokenCap": null },
+  "files": { "extraRoots": ["~/Falaq/Audits", "~/Falaq/Codex Handoffs", "~/Documents/Obsidian Vault", "~/Downloads"] },
   "update": { "check": true, "auto": true },
   "notify": {
     "enabled": true,

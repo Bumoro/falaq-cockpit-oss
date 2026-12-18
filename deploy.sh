@@ -5,6 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="${CK_REPO:-$SCRIPT_DIR}"
 MIRROR="${CK_MIRROR_DIR:-$HOME/.claude/agent-dashboard}"
 PORT="${AGENT_DASHBOARD_PORT:-3847}"
+LAUNCHCTL="${CK_LAUNCHCTL:-launchctl}"
+LAUNCHD_JOB="gui/$UID/com.falaq.cockpit"
 PIDFILE="server.pid"
 if [ -n "${AGENT_DASHBOARD_PORT:-}" ]; then
   PIDFILE="server-$PORT.pid"
@@ -23,7 +25,9 @@ Sync whitelisted Falaq Cockpit sources to the agent dashboard mirror and restart
 Environment:
   AGENT_DASHBOARD_PORT  Port to restart (default: 3847)
   CK_MIRROR_DIR         Mirror directory (default: \$HOME/.claude/agent-dashboard)
+  CK_SETTINGS_FILE      Explicit settings target (allows hook merge for custom mirrors)
   CK_REPO               Source repo directory (default: this script's directory)
+  CK_LAUNCHCTL          launchctl executable override (for isolated tests)
 EOF
 }
 
@@ -45,6 +49,41 @@ if [ ! -s "$REPO/files.whitelist" ]; then
 fi
 WHITELIST="$(cat "$REPO/files.whitelist")"
 
+# Runtime files normally live under src; the executable lives at the repo root.
+source_file() {
+  case "$1" in
+    bin/ck) printf '%s/bin/ck' "$REPO" ;;
+    *) printf '%s/src/%s' "$REPO" "$1" ;;
+  esac
+}
+
+merge_hooks() {
+  # Disposable/custom mirrors must never leave global hooks pointing at a deleted path.
+  if [ "$MIRROR" != "$HOME/.claude/agent-dashboard" ] && [ -z "${CK_SETTINGS_FILE:-}" ]; then
+    echo "Skipping global Cockpit hook merge for custom mirror: $MIRROR (set CK_SETTINGS_FILE explicitly to merge)"
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    echo "WOULD merge Cockpit hooks (with settings backup)"
+  else
+    CK_MIRROR_DIR="$MIRROR" node "$MIRROR/install-hooks.js" --merge
+  fi
+}
+
+install_ck_link() {
+  local target="$MIRROR/bin/ck" link="$HOME/.local/bin/ck"
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    echo "Preserved Cockpit CLI link: $link"
+  elif [ -e "$link" ] || [ -L "$link" ]; then
+    echo "WARN: preserving foreign CLI path: $link" >&2
+  elif [ "$DRY_RUN" -eq 1 ]; then
+    echo "WOULD symlink: $link -> $target"
+  else
+    mkdir -p "$HOME/.local/bin"
+    # No -f: a path created concurrently must never be overwritten.
+    ln -s "$target" "$link"
+    echo "Linked Cockpit CLI: $link"
+  fi
+}
+
 listener_pids() {
   lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null || true
 }
@@ -64,7 +103,8 @@ print_config_drift() {
 wait_port_empty() {
   i=0
   while [ "$i" -lt 50 ]; do
-    if [ -z "$(listener_pids)" ]; then
+    # A supervised listener may remain while a foreign process releases its socket.
+    if [ -z "$(listener_pids | awk -v keep="${1:-}" '$0 != keep')" ]; then
       return 0
     fi
     sleep 0.1
@@ -117,26 +157,33 @@ if [ "$DRY_RUN" -eq 1 ]; then
   fi
   echo "Planned source sync:"
   for f in $WHITELIST; do
-    if [ ! -f "$REPO/src/$f" ]; then
+    if [ ! -f "$(source_file "$f")" ]; then
       echo "  MISSING source: $f"
     elif [ ! -f "$MIRROR/$f" ]; then
       echo "  WOULD ADD: $f"
-    elif diff -q "$REPO/src/$f" "$MIRROR/$f" >/dev/null 2>&1; then
+    elif diff -q "$(source_file "$f")" "$MIRROR/$f" >/dev/null 2>&1; then
       echo "  unchanged: $f"
     else
       echo "  WOULD UPDATE: $f"
     fi
   done
+  install_ck_link
+  merge_hooks
   print_config_drift
   if [ "$NO_RESTART" -eq 1 ]; then
     echo "Planned restart: none (--no-restart)"
   else
-    echo "Planned restart: SIGTERM current listener/server processes, then node \"$MIRROR/start.js\""
+    echo "Planned restart: launchctl kickstart -k $LAUNCHD_JOB when loaded; otherwise SIGTERM current listener/server processes, then node \"$MIRROR/start.js\""
   fi
   exit 0
 fi
 
 BACKUP="$MIRROR/.deploy-backup-$(date +%s)"
+# Only after a successful deploy: keep the newest five backups (this deploy's included).
+prune_backups() {
+  ls -1d "$MIRROR"/.deploy-backup-[0-9]* 2>/dev/null | awk -F'.deploy-backup-' '{print $NF "\t" $0}' |
+    sort -rn | cut -f2- | tail -n +6 | while IFS= read -r old; do rm -rf "$old"; done
+}
 mkdir -p "$BACKUP"
 for f in $WHITELIST; do
   if [ -f "$MIRROR/$f" ]; then
@@ -150,14 +197,14 @@ print_config_drift
 
 echo "Syncing whitelisted source files..."
 for f in $WHITELIST; do
-  if [ ! -f "$REPO/src/$f" ]; then
-    echo "Missing source file: $REPO/src/$f" >&2
+  if [ ! -f "$(source_file "$f")" ]; then
+    echo "Missing source file: $(source_file "$f")" >&2
     exit 1
   fi
   mkdir -p "$MIRROR/$(dirname "$f")"
   # Atomic per-file: copy to a temp then mv (same fs) so an interrupted/failed copy
   # can never leave a truncated code file on the mirror to break a later restart.
-  cp -p "$REPO/src/$f" "$MIRROR/$f.deploy-tmp"
+  cp -p "$(source_file "$f")" "$MIRROR/$f.deploy-tmp"
   mv "$MIRROR/$f.deploy-tmp" "$MIRROR/$f"
 done
 
@@ -173,7 +220,7 @@ mv "$MIRROR/.repo-root.deploy-tmp" "$MIRROR/.repo-root"
 
 echo "Verifying sync..."
 for f in $WHITELIST; do
-  SRC_SUM="$(shasum "$REPO/src/$f" | awk '{print $1}')"
+  SRC_SUM="$(shasum "$(source_file "$f")" | awk '{print $1}')"
   MIRROR_SUM="$(shasum "$MIRROR/$f" | awk '{print $1}')"
   if [ "$SRC_SUM" != "$MIRROR_SUM" ]; then
     echo "Checksum mismatch after sync: $f" >&2
@@ -181,42 +228,75 @@ for f in $WHITELIST; do
   fi
 done
 
+install_ck_link
+
+# Manual and updater deploys share the same settings-target guard.
+merge_hooks
+
 if [ "$NO_RESTART" -eq 1 ]; then
   echo "Synced, not restarted (--no-restart)"
+  prune_backups
   exit 0
 fi
 
 echo "Restarting cockpit server..."
-SIGNALED=""
-LISTENER="$(listener_pids || true)"
-for pid in $LISTENER; do
-  echo "SIGTERM listener pid $pid"
-  kill "$pid" 2>/dev/null || true
-  SIGNALED="$SIGNALED $pid"
-done
-
-OTHERS="$(mirror_server_pids || true)"
-for pid in $OTHERS; do
-  ALREADY=0
-  for seen in $SIGNALED; do
-    if [ "$pid" = "$seen" ]; then ALREADY=1; fi
+VERIFY_OK=1
+SUPERVISED=0
+if JOB_INFO="$("$LAUNCHCTL" print "$LAUNCHD_JOB" 2>/dev/null)"; then
+  SUPERVISED=1
+  JOB_PID="$(printf '%s\n' "$JOB_INFO" | awk '$1 == "pid" && $2 == "=" && $3 ~ /^[1-9][0-9]*$/ {print $3; exit}')"
+  echo "Restarting supervised job: $LAUNCHD_JOB"
+  FOREIGN=0
+  for pid in $(listener_pids); do
+    if [ "$pid" != "$JOB_PID" ]; then
+      echo "SIGTERM listener pid $pid (not launchd job pid ${JOB_PID:-none})"
+      kill "$pid" 2>/dev/null || true
+      FOREIGN=1
+    fi
   done
-  if [ "$ALREADY" -eq 0 ]; then
-    echo "SIGTERM mirror server pid $pid"
-    kill "$pid" 2>/dev/null || true
+  if [ "$FOREIGN" -eq 1 ] && ! wait_port_empty "$JOB_PID"; then
+    echo "❌ Foreign listener on port $PORT did not clear after SIGTERM" >&2
+    VERIFY_OK=0
   fi
-done
+  # Keep launchd attached to the replacement HTTP process. Never detach a replacement
+  # behind a loaded job, even when kickstart fails.
+  if [ "$VERIFY_OK" -eq 1 ]; then
+    if ! "$LAUNCHCTL" kickstart -k "$LAUNCHD_JOB"; then
+      echo "❌ launchctl kickstart failed for $LAUNCHD_JOB" >&2
+      VERIFY_OK=0
+    fi
+  fi
+else
+  SIGNALED=""
+  LISTENER="$(listener_pids || true)"
+  for pid in $LISTENER; do
+    echo "SIGTERM listener pid $pid"
+    kill "$pid" 2>/dev/null || true
+    SIGNALED="$SIGNALED $pid"
+  done
 
-if ! wait_port_empty; then
-  echo "Port $PORT did not clear after SIGTERM" >&2
-  exit 1
+  OTHERS="$(mirror_server_pids || true)"
+  for pid in $OTHERS; do
+    ALREADY=0
+    for seen in $SIGNALED; do
+      if [ "$pid" = "$seen" ]; then ALREADY=1; fi
+    done
+    if [ "$ALREADY" -eq 0 ]; then
+      echo "SIGTERM mirror server pid $pid"
+      kill "$pid" 2>/dev/null || true
+    fi
+  done
+
+  if ! wait_port_empty; then
+    echo "Port $PORT did not clear after SIGTERM" >&2
+    exit 1
+  fi
+
+  # Guarded: never let a non-zero start.js abort before verify — otherwise set -e would
+  # exit here with the old listener already SIGTERM'd and no ❌/restore hint printed.
+  node "$MIRROR/start.js" || echo "WARN: start.js exited non-zero; proceeding to verify" >&2
 fi
 
-# Guarded: never let a non-zero start.js abort before verify — otherwise set -e would
-# exit here with the old listener already SIGTERM'd and no ❌/restore hint printed.
-node "$MIRROR/start.js" || echo "WARN: start.js exited non-zero; proceeding to verify" >&2
-
-VERIFY_OK=1
 if ! wait_live; then
   echo "Verify failed: /live did not return HTTP 200" >&2
   VERIFY_OK=0
@@ -228,6 +308,15 @@ LIVE_PID="$(printf "%s\n" "$LISTENER_LINES" | sed '/^$/d' | head -n 1)"
 if [ "$LISTENER_COUNT" != "1" ]; then
   echo "Verify failed: expected exactly one listener on :$PORT, found $LISTENER_COUNT" >&2
   VERIFY_OK=0
+fi
+
+if [ "$SUPERVISED" -eq 1 ]; then
+  JOB_INFO="$("$LAUNCHCTL" print "$LAUNCHD_JOB" 2>/dev/null || true)"
+  JOB_PID="$(printf '%s\n' "$JOB_INFO" | awk '$1 == "pid" && $2 == "=" && $3 ~ /^[1-9][0-9]*$/ {print $3; exit}')"
+  if [ -z "$JOB_PID" ] || [ "$LIVE_PID" != "$JOB_PID" ]; then
+    echo "❌ Verify failed: listener ${LIVE_PID:-none} != launchd job pid ${JOB_PID:-none}" >&2
+    VERIFY_OK=0
+  fi
 fi
 
 if [ ! -f "$MIRROR/$PIDFILE" ]; then
@@ -273,5 +362,6 @@ if [ "$VERIFY_OK" -ne 1 ]; then
   exit 1
 fi
 
+prune_backups
 SERVER_SUM="$(shasum "$REPO/src/server.js" | awk '{print $1}')"
 echo "✅ Deploy complete. live pid: $LIVE_PID, src/server.js shasum: $SERVER_SUM"

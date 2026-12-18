@@ -90,8 +90,13 @@ function runJson(subArgs, cb) {
   let out = '', done = false, timer;
   const finish = (v) => { if (!done) { done = true; if (timer) clearTimeout(timer); cb(v); } };
   let p;
-  try { p = spawn(bin, args); } catch (e) { return finish(null); }
-  timer = setTimeout(() => { try { p.kill(); } catch (e) {} finish(null); }, 90000);
+  // detached = own process group, so the timeout can kill npx AND its ccusage child (a bare p.kill() orphans it)
+  try { p = spawn(bin, args, { detached: true, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return finish(null); }
+  const timeoutMs = Number(process.env.CK_CCUSAGE_TIMEOUT_MS) > 0 ? Number(process.env.CK_CCUSAGE_TIMEOUT_MS) : 90000;
+  timer = setTimeout(() => {
+    try { process.kill(-p.pid, 'SIGTERM'); } catch (e) { try { p.kill(); } catch (e2) {} }
+    finish(null);
+  }, timeoutMs);
   timer.unref();
   p.stdout.on('data', d => { out += d; });
   p.on('error', () => finish(null));
@@ -183,46 +188,64 @@ function refresh(cb) {
   let pending = 3;
   const done = () => {
     if (--pending) return;
-    addOllamaUsage(res);
+    try { addOllamaUsage(res); } catch (e) {}
     try {
       fs.writeFileSync(cacheFile() + '.tmp', JSON.stringify(res));
       fs.renameSync(cacheFile() + '.tmp', cacheFile());
     } catch (e) {}
     if (cb) cb(res);
   };
-  runJson(['blocks', '--active'], (o) => {
-    res.block = o ? ((o.blocks || []).find(b => b.isActive) || (o.blocks || [])[0] || null) : null;
-    if (res.block) {
-      // Claude retains ccusage's exact active-block result. Codex's active block comes from rollout
-      // lifetime-odometer deltas because ccusage blocks currently omit a per-model split.
-      if (Array.isArray(res.block.modelBreakdowns)) {
-        res.claudeBlock = withBlockTimes(claudeUsage(res.block), res.block);
-      } else {
-        res.claudeBlock = res.block;
+  // A malformed ccusage payload must still count down: runJson's catch can't recover (finish already ran),
+  // so a throw here would leave refresh() — and refreshPreserving's in-flight guard — pending forever.
+  const source = fn => o => { try { fn(o); } catch (e) {} done(); };
+  runJson(['blocks', '--active'], o => {
+    let codexBlock = null;
+    try {
+      res.block = o ? ((o.blocks || []).find(b => b.isActive) || (o.blocks || [])[0] || null) : null;
+      if (res.block) {
+        // Claude retains ccusage's exact active-block result. Codex's active block comes from rollout
+        // lifetime-odometer deltas because ccusage blocks currently omit a per-model split.
+        if (Array.isArray(res.block.modelBreakdowns)) {
+          res.claudeBlock = withBlockTimes(claudeUsage(res.block), res.block);
+        } else {
+          res.claudeBlock = res.block;
+        }
+        // Read rollouts asynchronously in 1 MB chunks: a block's date dirs can hold hundreds of MB.
+        codexBlock = codex.blockUsage(res.block.startTime, res.block.endTime).then(value => { res.codexBlock = value; });
       }
-      res.codexBlock = codex.blockUsage(res.block.startTime, res.block.endTime);
-    }
-    done();
+    } catch (e) {}
+    Promise.resolve(codexBlock).catch(() => {}).then(done);
   });
-  runJson(['claude', 'weekly'], (o) => {
+  runJson(['claude', 'weekly'], source((o) => {
     const a = o ? (o.weekly || o.data || []) : [];
     res.week = a[a.length - 1] || null;
-    done();
-  });
-  runJson(['weekly'], (o) => {
+  }));
+  runJson(['weekly'], source((o) => {
     const a = o ? (o.weekly || o.data || []) : [];
     const wk = a.length ? a[a.length - 1] : null;
     res.codexWeek = wk ? codexUsage(wk) : null;
-    done();
-  });
+  }));
 }
 
 // Like refresh(), but a failed fetch/read (null block/week/planUsage) preserves
 // the last known-good cached value instead of clobbering it. Used by the server's
 // startup + interval calls so a transient source failure doesn't blank the cache.
+// In-flight guard: a slow ccusage must not stack a new batch of spawns every tick; late callers wait on the running one.
+let refreshWaiters = null;
 function refreshPreserving(cb) {
+  if (refreshWaiters) { if (cb) refreshWaiters.push(cb); return; }
+  refreshWaiters = [];
   const prev = readCache(); // snapshot BEFORE refresh() has a chance to overwrite it
-  refresh((res) => {
+  try { refresh(onRefreshed); } catch (e) { refreshWaiters = null; throw e; }
+  function onRefreshed(res) {
+    // Preservation reads a cache written by a past (possibly malformed) payload; nothing it throws may skip the
+    // guard release + waiter completion below, or every later refresh would join a run that never ends.
+    try { preserve(res); } catch (e) {}
+    const waiters = refreshWaiters; refreshWaiters = null;
+    if (cb) { try { cb(res); } catch (e) {} }
+    for (const w of waiters) { try { w(res); } catch (e) {} }
+  }
+  function preserve(res) {
     if (prev && (res.block === null || res.week === null || res.planUsage === null)) {
       let changed = false;
       if (res.block === null) {
@@ -248,8 +271,7 @@ function refreshPreserving(cb) {
         } catch (e) {}
       }
     }
-    if (cb) cb(res);
-  });
+  }
 }
 
 function readCache() {

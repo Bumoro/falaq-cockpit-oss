@@ -63,47 +63,84 @@ test('/live panel model switch: hidden for a just-created codex/agy chat and for
 });
 
 for (const [page, openFn] of [['live.html', 'modalOpen'], ['mobile.html', 'sheetOpen']]) {
-  test(`${page}: catalog arriving while the new-chat form is open prefers the saved default once listed, else keeps the pick`, () => {
-    const html = read(page);
-    const els = { mProvider: el('codex'), mModel: el('gpt-6-astra'), mEffort: el('high') };
-    const calls = [];
-    const ctx = {
-      document: { getElementById: id => els[id] },
-      newChatDefaults: { provider: 'codex', model: 'gpt-7', effort: 'low' }, newChatTouched: false, openChat: null,
-      catalog: { codex: { models: [{ id: 'gpt-6-astra' }] } },
-      applyNewChatDefaults: () => calls.push(['apply']),
-      syncPanelModelSwitch: () => {},
-      setNewChatProvider: (p, m) => { calls.push(['provider', p, m]); els.mModel.value = m; },
-      setModelEfforts: (sel, p, m, wanted) => calls.push(['effort', p, m, wanted]),
-    };
-    ctx[openFn] = () => true;
+  const html = read(page);
+  // The page's own picker functions over plain elements; `catalog` null = its built-in fallback list.
+  function newChatForm(defaults) {
+    const els = Object.fromEntries(['mProvider', 'mModel', 'mEffort', 'mSafe', 'mUltra'].map(id => [id, el()]));
+    const ctx = { document: { getElementById: id => els[id] }, esc: s => s, modelCatalog: null, openChat: null,
+      newChatDefaults: defaults, newChatTouched: false, newChatModelPicked: false, [openFn]: () => true };
     vm.createContext(ctx);
-    vm.runInContext('function providerCatalog(p){return catalog[p];}\n' + fnSource(html, 'onModelsLoaded'), ctx);
+    const listeners = [...html.matchAll(/^document\.getElementById\('(mProvider|mModel|mEffort)'\)\.addEventListener\('change',(.*)\);$/gm)];
+    assert.equal(listeners.length, 3);
+    vm.runInContext([html.slice(html.indexOf('const FALLBACK_MODEL_CATALOG='), html.indexOf('let modelCatalog=')),
+      ...['providerCatalog', 'catalogModel', 'modelEfforts', 'modelGroupLabel', 'modelOptionsHtml', 'pickModel', 'catalogTitle', 'setModelEfforts',
+        'savedModel', 'setNewChatProvider', 'applyNewChatDefaults', 'onModelsLoaded'].map(name => fnSource(html, name)),
+      ...listeners.map(([, id, fn]) => `on_${id}=${fn};`)].join('\n'), ctx);
+    ctx.applyNewChatDefaults();
+    return {
+      change(id, value) { els[id].value = value; ctx['on_' + id]({ target: els[id] }); },
+      load(catalog) { ctx.modelCatalog = catalog; ctx.onModelsLoaded(); },
+      picks: () => [els.mProvider.value, els.mModel.value, els.mEffort.value],
+    };
+  }
+  const live = {
+    claude: { models: [{ id: 'opus' }, { id: 'haiku' }], default: 'opus', efforts: ['minimal', 'medium', 'high'] },
+    codex: { models: [{ id: 'gpt-6-astra' }, { id: 'gpt-6.3-astra' }], default: 'gpt-6.3-astra', efforts: ['minimal', 'medium', 'high'] },
+    ollama: { models: [{ id: 'qwen:32b' }, { id: 'qwen:7b' }], default: 'qwen:32b', efforts: [] },
+  };
 
-    // saved default not in the list yet → current selection kept
-    ctx.onModelsLoaded();
-    assert.deepEqual(calls.splice(0), [['provider', 'codex', 'gpt-6-astra'], ['effort', 'codex', 'gpt-6-astra', 'high']]);
-    // fresh catalog now lists the saved default → it wins, with its saved effort
-    ctx.catalog.codex.models.push({ id: 'gpt-7' });
-    ctx.onModelsLoaded();
-    assert.deepEqual(calls.splice(0), [['provider', 'codex', 'gpt-7'], ['effort', 'codex', 'gpt-7', 'low']]);
-    // the user already changed a pick → never overridden
-    els.mModel.value = 'gpt-6-astra';
-    ctx.newChatTouched = true;
-    ctx.onModelsLoaded();
-    assert.deepEqual(calls.splice(0), [['provider', 'codex', 'gpt-6-astra'], ['effort', 'codex', 'gpt-6-astra', 'high']]);
-    // saved default is for another provider → current selection kept
-    ctx.newChatTouched = false;
-    ctx.newChatDefaults = { provider: 'claude', model: 'gpt-7' };
-    ctx.onModelsLoaded();
-    assert.equal(calls[0][2], 'gpt-6-astra');
-    // closed form → defaults re-applied
-    calls.length = 0;
-    ctx[openFn] = () => false;
-    ctx.onModelsLoaded();
-    assert.deepEqual(calls, [['apply']]);
-    // opening the form resets the touched flag; user edits set it
-    assert.match(html, /newChatTouched=false;applyNewChatDefaults\(\)/);
-    assert.match(html, /'mModel'\)\.addEventListener\('change',e=>\{newChatTouched=true;/);
+  test(`${page}: the live catalog moves an unpicked model to its default and keeps a picked one`, () => {
+    const form = newChatForm({ provider: 'codex', effort: 'high' });
+    assert.deepEqual(form.picks(), ['codex', 'gpt-6-astra', 'high']);
+    form.load(live);
+    assert.deepEqual(form.picks(), ['codex', 'gpt-6.3-astra', 'high']);
+    form.change('mModel', 'gpt-6-astra');
+    form.load(live);
+    assert.deepEqual(form.picks(), ['codex', 'gpt-6-astra', 'high']);
+    form.change('mProvider', 'claude');
+    form.load(live);
+    assert.equal(form.picks()[1], 'opus');
+  });
+
+  test(`${page}: a saved effort only the live catalog knows is restored unless the user changed something`, () => {
+    for (const [provider, model] of [['claude', 'opus'], ['codex', 'gpt-6.3-astra']]) {
+      const form = newChatForm({ provider, effort: 'minimal' });
+      assert.equal(form.picks()[2], 'medium');
+      form.load(live);
+      assert.deepEqual(form.picks(), [provider, model, 'minimal']);
+      const edited = newChatForm({ provider, effort: 'minimal' });
+      edited.change('mEffort', 'high');
+      edited.load(live);
+      assert.deepEqual(edited.picks(), [provider, model, 'high']);
+    }
+  });
+
+  test(`${page}: changing the agent before the live catalog arrives ends where a later change does`, () => {
+    const levels = { efforts: ['low', 'medium', 'high'], defaultEffort: 'high' };
+    const leveled = { claude: { models: [{ id: 'opus', ...levels }], default: 'opus', ...levels }, codex: { models: [{ id: 'gpt-6.3-astra', ...levels }], default: 'gpt-6.3-astra', ...levels } };
+    for (const effort of [undefined, 'low', 'medium', 'high']) {
+      const early = newChatForm({ provider: 'claude', effort }), late = newChatForm({ provider: 'claude', effort });
+      early.change('mProvider', 'codex'); early.load(leveled);
+      late.load(leveled); late.change('mProvider', 'codex');
+      assert.deepEqual(early.picks(), late.picks(), String(effort));
+    }
+  });
+
+  test(`${page}: a remembered Ollama model survives other edits and a switch away and back`, () => {
+    const form = newChatForm({ provider: 'ollama', model: 'qwen:7b', effort: 'medium' });
+    form.change('mEffort', 'medium');
+    form.load(live);
+    assert.equal(form.picks()[1], 'qwen:7b');
+    form.change('mProvider', 'codex');
+    assert.equal(form.picks()[1], 'gpt-6.3-astra');
+    form.change('mProvider', 'ollama');
+    assert.equal(form.picks()[1], 'qwen:7b');
+    form.change('mModel', 'qwen:32b');
+    form.load(live);
+    assert.equal(form.picks()[1], 'qwen:32b');
+  });
+
+  test(`${page}: opening the form resets the user's picks`, () => {
+    assert.match(html, /newChatModelPicked=false;newChatTouched=false;applyNewChatDefaults\(\)/);
   });
 }

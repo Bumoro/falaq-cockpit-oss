@@ -1,3 +1,4 @@
+const { stopServer } = require('./_server-helper');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -6,28 +7,17 @@ const os = require('os');
 const { spawn } = require('child_process');
 
 const DIR = path.join(__dirname, '..');
-const PORT = 3898;
-const BASE = `http://localhost:${PORT}`;
-
-// Poll until the freshly spawned server accepts connections. A fixed sleep races under the full
-// suite's concurrency (270 tests) and intermittently ECONNREFUSEs; polling is load-robust.
-async function waitForServer(base, proc, timeoutMs = 8000) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    if (proc && proc.exitCode !== null) throw new Error(`server process exited (code ${proc.exitCode}) before ready at ${base}`);
-    try { if ((await fetch(`${base}/api/token`)).ok) return; } catch (e) { /* not listening yet */ }
-    if (Date.now() > deadline) throw new Error(`server did not start within ${timeoutMs}ms at ${base}`);
-    await new Promise(r => setTimeout(r, 50));
-  }
-}
+const { freePort, waitForServer } = require('./_server-helper.js');
 
 test('chat routes: token gate, create, screen, keys allowlist, delete', async () => {
+  const PORT = await freePort();
+  const BASE = `http://localhost:${PORT}`;
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'cksrv-'));
   const log = path.join(state, 'tmux.log');
   const stub = path.join(state, 'tmux-stub.sh');
   fs.writeFileSync(stub, `#!/bin/bash
 echo "$@" >> "${log}"
-if [ "$1" = "capture-pane" ]; then echo "SCREEN-CONTENT ❯ ? for shortcuts"; fi
+if [ "$1" = "capture-pane" ]; then printf "SCREEN-CONTENT\\n──────\\n❯ \\n──────\\n? for shortcuts\\n"; fi
 exit 0
 `);
   fs.chmodSync(stub, 0o755);
@@ -56,6 +46,8 @@ exit 0
     // screen
     const scr = await (await fetch(`${BASE}/api/chats/${chat.name}/screen`, { headers: H })).text();
     assert.match(scr, /SCREEN-CONTENT/);
+    fs.mkdirSync(path.join(state, 'sessions'), {recursive:true});
+    fs.writeFileSync(path.join(state, 'sessions', chat.name + '.json'), JSON.stringify({chatName:chat.name,state:'idle'}));
     // keys: allowed + rejected
     assert.equal((await fetch(`${BASE}/api/chats/${chat.name}/keys`, { method: 'POST', headers: H, body: JSON.stringify({ key: 'esc' }) })).status, 200);
     assert.equal((await fetch(`${BASE}/api/chats/${chat.name}/keys`, { method: 'POST', headers: H, body: JSON.stringify({ key: 'q' }) })).status, 400);
@@ -88,12 +80,12 @@ exit 0
     // v1 endpoints still open (no token)
     assert.equal((await fetch(`${BASE}/api/sessions`)).status, 200);
   } finally {
-    srv.kill();
+    await stopServer(srv);
   }
 });
 
 test('a screen capture failure returns 400 without crashing the server', async () => {
-  const PORT2 = 3899;
+  const PORT2 = await freePort();
   const BASE2 = `http://localhost:${PORT2}`;
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'cksrv-crash-'));
   const log = path.join(state, 'tmux.log');
@@ -103,7 +95,7 @@ test('a screen capture failure returns 400 without crashing the server', async (
 echo "$@" >> "${log}"
 if [ "$1" = "capture-pane" ]; then
   if [ -f "${failFlag}" ]; then echo "capture-pane: can't find pane" >&2; exit 1; fi
-  echo "SCREEN-CONTENT ❯ ? for shortcuts"
+  printf "SCREEN-CONTENT\\n──────\\n❯ \\n──────\\n? for shortcuts\\n"
 fi
 exit 0
 `);
@@ -127,6 +119,6 @@ exit 0
     const after = await fetch(`${BASE2}/api/chats`, { headers: H });
     assert.equal(after.status, 200);
   } finally {
-    srv.kill();
+    await stopServer(srv);
   }
 });

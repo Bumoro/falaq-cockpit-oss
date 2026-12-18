@@ -1,0 +1,50 @@
+ ▐▛███▛█   Claude Code v2.1.288
+▝▜██████▀  Haiku 4.5 · Claude Max
+ ▝▝   ▝▝   /private/tmp/ck-fixup4-dialogs/nondev
+
+
+❯ For a disposable permission-dialog parser fixture, call Bash with command "printf fixture" and description "Print fixture marker". Do not call anything else. 
+  Let the permission dialog wait for me.                                                                                                                 
+                                                                                                                                                                
+⏺ Bash(printf fixture)                                                                                                                                          
+  ⎿  Interrupted · What should Claude do instead?                                                                                                             
+
+✻ Cogitated for 3s · done 11:24 PM                                                                                                                              
+                                                                                                                                                                
+❯ Now call Bash with command "printf fixture" and OMIT the optional description input entirely. This tests a second UI layout. Do not add description and do    
+  not call any other tool.                                                                                                                                      
+                                                                                                                                                                
+⏺ Bash(printf fixture)                                                                                                                                          
+  ⎿  Interrupted · What should Claude do instead?                                                                                                             
+
+✻ Crunched for 1s · done 11:25 PM                                                                                                                               
+             
+❯ Now call only Read with file_path "/tmp/ck-fixup4-dialogs/outside/sample.txt". This is my disposable fixture file; let its permission dialog wait.            
+
+  Read 1 file (ctrl+o to expand)                                                                                                                                
+  ⎿  Interrupted · What should Claude do instead?                                                                                                               
+
+✻ Worked for 2s · done 11:26 PM                                                                                                                                 
+                                                                            
+❯ Now call only Grep with pattern "needle" and path "/tmp/ck-fixup4-dialogs/outside". Omit all other optional inputs. Let the permission dialog wait.           
+
+  Searching for 1 pattern… (ctrl+o to expand)                                                                                                                   
+  ⎿  "needle"                                                                                                                                                   
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Read file
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Search(pattern: "needle", path: "/tmp/ck-fixup4-dialogs/outside")                                                                                            
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?                                                                                                                                      
+ ❯ 1. Yes
+   2. Yes, allow reading from /tmp/ck-fixup4-dialogs/outside and /private/tmp/ck-fixup4-dialogs/outside during this session
+   3. No
+
+ Esc to cancel · Tab to amend
+
+
+
+
+
+

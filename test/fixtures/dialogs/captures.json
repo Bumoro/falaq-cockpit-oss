@@ -1,0 +1,181 @@
+[
+  {
+    "file": "bash-description-v2.1.288.txt",
+    "name": "Bash",
+    "input": {
+      "command": "printf fixture",
+      "description": "Print fixture marker"
+    },
+    "command": "printf fixture"
+  },
+  {
+    "file": "bash-v2.1.288.txt",
+    "name": "Bash",
+    "input": {
+      "command": "printf fixture"
+    },
+    "command": "printf fixture"
+  },
+  {
+    "file": "read-v2.1.288.txt",
+    "name": "Read",
+    "input": {
+      "file_path": "/tmp/ck-fixup4-dialogs/outside/sample.txt"
+    },
+    "command": "/tmp/ck-fixup4-dialogs/outside/sample.txt"
+  },
+  {
+    "file": "grep-v2.1.288.txt",
+    "name": "Grep",
+    "input": {
+      "pattern": "needle",
+      "path": "/tmp/ck-fixup4-dialogs/outside"
+    },
+    "command": "needle /tmp/ck-fixup4-dialogs/outside"
+  },
+  {
+    "file": "dev-wc-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "wc -l README.md",
+      "description": "Count lines in README.md"
+    },
+    "command": "wc -l README.md",
+    "profile": "dev",
+    "cwd": "/private/tmp/ck-phase4b-dialogs/workspace",
+    "askRules": [
+      "Bash",
+      "Read"
+    ]
+  },
+  {
+    "file": "dev-cat-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "cat README.md",
+      "description": "Display README.md"
+    },
+    "command": "cat README.md",
+    "profile": "dev",
+    "cwd": "/private/tmp/ck-phase4b-dialogs/workspace",
+    "askRules": [
+      "Bash",
+      "Read"
+    ]
+  },
+  {
+    "file": "dev-ls-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "ls -la",
+      "description": "List files"
+    },
+    "command": "ls -la",
+    "profile": "dev",
+    "cwd": "/private/tmp/ck-phase4b-dialogs/workspace",
+    "askRules": [
+      "Bash",
+      "Read"
+    ]
+  },
+  {
+    "file": "dev-read-v2.1.289.txt",
+    "name": "Read",
+    "input": {
+      "file_path": "/private/tmp/ck-phase4b-dialogs/workspace/README.md"
+    },
+    "command": "/private/tmp/ck-phase4b-dialogs/workspace/README.md",
+    "profile": "dev",
+    "cwd": "/private/tmp/ck-phase4b-dialogs/workspace",
+    "askRules": [
+      "Bash",
+      "Read"
+    ]
+  },
+  {
+    "file": "nondev-wc-ask-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "wc -l README.md",
+      "description": "Count lines in README.md"
+    },
+    "command": "wc -l README.md",
+    "profile": "nondev",
+    "cwd": "/private/tmp/ck-phase4b-dialogs/workspace",
+    "askRules": [
+      "Bash"
+    ],
+    "forcedAsk": true
+  },
+  {
+    "file": "bash-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "wc -l /private/tmp/ck-phase4b-final2-cwjds0af/home/workspace/README.md",
+      "description": "Count lines in README.md file"
+    },
+    "command": "wc -l /private/tmp/ck-phase4b-final2-cwjds0af/home/workspace/README.md",
+    "profile": "nondev",
+    "cwd": "/private/tmp/ck-phase4b-final2-cwjds0af/home/workspace",
+    "source": "phase4b-evidence/final/run2-readonly-dialog.txt"
+  },
+  {
+    "file": "bash-no-description-v2.1.289.txt",
+    "name": "Bash",
+    "input": {
+      "command": "wc -l /private/tmp/ck-phase4b-final3-e2e/home/.cockpit-nondev/ws-18OopV/README.md"
+    },
+    "command": "wc -l /private/tmp/ck-phase4b-final3-e2e/home/.cockpit-nondev/ws-18OopV/README.md",
+    "profile": "nondev",
+    "cwd": "/private/tmp/ck-phase4b-final3-e2e/home/.cockpit-nondev/ws-18OopV",
+    "askRules": [
+      "Bash",
+      "Read",
+      "Grep"
+    ],
+    "forcedAsk": true,
+    "source": "phase4b-evidence/final/run3-readonly-initial-dialog.txt"
+  },
+  {
+    "file": "read-v2.1.289.txt",
+    "name": "Read",
+    "input": {
+      "file_path": "/private/tmp/ck-phase4b-final3-e2e/home/workspace/README.md"
+    },
+    "command": "/private/tmp/ck-phase4b-final3-e2e/home/workspace/README.md",
+    "profile": "dev",
+    "cwd": "/private/tmp/ck-phase4b-final3-e2e/home/workspace",
+    "source": "phase4b-evidence/final/run3-read-tool-dialog.txt"
+  },
+  {
+    "file": "ck-hook289-real.txt",
+    "name": "Bash",
+    "input": {
+      "command": "python3 -c \"open('hook289.txt','w').write('FIRST')\"",
+      "description": "Write FIRST to hook289.txt"
+    },
+    "source": "PreToolUse 2.1.289",
+    "readonlyRejection": "shell syntax not allowed",
+    "command": "python3 -c \"open('hook289.txt','w').write('FIRST')\""
+  },
+  {
+    "file": "ck-hook291-real.txt",
+    "name": "Bash",
+    "input": {
+      "command": "python3 -c \"open('hook291.txt','w').write('FIRST')\"",
+      "description": "Run Python command to write FIRST to hook291.txt"
+    },
+    "source": "PreToolUse 2.1.291",
+    "readonlyRejection": "shell syntax not allowed",
+    "command": "python3 -c \"open('hook291.txt','w').write('FIRST')\""
+  },
+  {
+    "file": "ck-read291-real.txt",
+    "name": "Read",
+    "input": {
+      "file_path": "/private/tmp/ck-promptid-real-pvgGPM/A/home/client-os/read-normal.txt"
+    },
+    "source": "PreToolUse 2.1.291",
+    "command": "/private/tmp/ck-promptid-real-pvgGPM/A/home/client-os/read-normal.txt"
+  }
+]

@@ -946,7 +946,7 @@
   }
 </style>
 </head>
-<body>
+<body><div id="pairingBanner" role="alert" hidden style="padding:16px;background:#fff0cc;color:#382700;font:16px system-ui;position:relative;z-index:30">Pair this device: open Cockpit on the laptop, choose “Pair a device” on the Live page, then open its pairing link here.</div>
   <div class="dashboard">
     <!-- LEFT PANEL: Pixel Art Office -->
     <div class="office-panel">
@@ -1055,7 +1055,23 @@ let TOKEN = '', staleOpen = false, taskCache = [], activeOnly = false, duplicate
 const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtTok = n => n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':String(n||0);
 const headers = () => ({'x-cockpit-token':TOKEN,'content-type':'application/json'});
-fetch('/api/token').then(r=>r.text()).then(t=>{TOKEN=t;}).catch(()=>{});
+// Refresh a rotated UI token once per request; preserve bodies and abort signals on retry.
+const cockpitNativeFetch = window.fetch.bind(window);
+let tokenRefreshPending = null;
+async function cockpitFetch(input, options = {}) {
+  const response = await cockpitNativeFetch(input, options);
+  const requestHeaders = new Headers(options.headers || {});
+  if (response.status !== 403 || !requestHeaders.has('x-cockpit-token')) return response;
+  if (!tokenRefreshPending) tokenRefreshPending = cockpitNativeFetch('/api/token', {cache:'no-store'})
+    .then(pairingTokenResponse).then(value => { TOKEN = value; return value; })
+    .finally(() => { tokenRefreshPending = null; });
+  const token = await tokenRefreshPending;
+  requestHeaders.set('x-cockpit-token', token);
+  return cockpitNativeFetch(input, {...options, headers:requestHeaders});
+}
+window.fetch = cockpitFetch;
+function pairingTokenResponse(r){if(r.status===401){document.getElementById('pairingBanner').hidden=false;throw new Error('pair this device');}if(!r.ok)throw new Error(String(r.status));document.getElementById('pairingBanner').hidden=true;return r.text();}
+fetch('/api/token').then(pairingTokenResponse).then(t=>{TOKEN=t;}).catch(()=>{});
 document.getElementById('wallLogo').addEventListener('error', e => { e.currentTarget.style.display='none'; });
 
 // Build the office grid

@@ -1,0 +1,277 @@
+{
+  "baseSha": "ac2bd7f10bf5c519c94d1b1aed0c536e9ad3c44c",
+  "normalizedTimestampKeys": [
+    "createdAt",
+    "lastActivityAt",
+    "decidedAt",
+    "terminalAt",
+    "startedAt"
+  ],
+  "responses": {
+    "/api/sessions": [
+      {
+        "sessionId": "shape-0",
+        "chatName": "ck-shape-none",
+        "state": "needs_you",
+        "lastActivityAt": "<timestamp>",
+        "lastPrompt": "Fixture prompt",
+        "provider": "claude",
+        "chatAlive": true
+      },
+      {
+        "sessionId": "shape-1",
+        "chatName": "ck-h-shape-idle",
+        "state": "idle",
+        "lastActivityAt": "<timestamp>",
+        "lastPrompt": "Fixture prompt",
+        "provider": "claude",
+        "chatAlive": true
+      }
+    ],
+    "/api/chats": [
+      {
+        "name": "ck-shape-none",
+        "title": "No pending menu",
+        "createdBy": {
+          "scope": "ui"
+        },
+        "createdAt": "<timestamp>",
+        "provider": "claude",
+        "alive": true
+      },
+      {
+        "name": "ck-h-shape-idle",
+        "title": "Idle fixture",
+        "createdBy": {
+          "scope": "hermes",
+          "id": "fixture"
+        },
+        "createdAt": "<timestamp>",
+        "provider": "claude",
+        "alive": true
+      }
+    ],
+    "/api/approvals": {
+      "approvals": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "pending request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "pending",
+          "createdAt": "<timestamp>"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "approving request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "failed",
+          "createdAt": "<timestamp>",
+          "terminalAt": "<timestamp>",
+          "error": "Cockpit restarted during approval; check existing chats before requesting again"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "approved request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "approved",
+          "createdAt": "<timestamp>",
+          "terminalAt": "<timestamp>",
+          "chatName": "ck-h-shape-idle"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "denied request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "denied",
+          "createdAt": "<timestamp>",
+          "terminalAt": "<timestamp>"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "expired request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "expired",
+          "createdAt": "<timestamp>",
+          "terminalAt": "<timestamp>"
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "requestedBy": {
+            "scope": "peer",
+            "id": "fixture",
+            "label": "Fixture peer"
+          },
+          "body": {
+            "title": "failed request",
+            "prompt": "Fixture prompt",
+            "cwd": "fixture",
+            "profile": "dev",
+            "namePrefix": "ck-h-"
+          },
+          "status": "failed",
+          "createdAt": "<timestamp>",
+          "terminalAt": "<timestamp>"
+        }
+      ]
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000001": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "pending request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "pending",
+      "createdAt": "<timestamp>"
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000002": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "approving request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "failed",
+      "createdAt": "<timestamp>",
+      "terminalAt": "<timestamp>",
+      "error": "Cockpit restarted during approval; check existing chats before requesting again"
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000003": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "approved request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "approved",
+      "createdAt": "<timestamp>",
+      "terminalAt": "<timestamp>",
+      "chatName": "ck-h-shape-idle"
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000004": {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "denied request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "denied",
+      "createdAt": "<timestamp>",
+      "terminalAt": "<timestamp>"
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000005": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "expired request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "expired",
+      "createdAt": "<timestamp>",
+      "terminalAt": "<timestamp>"
+    },
+    "/api/approvals/00000000-0000-4000-8000-000000000006": {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "requestedBy": {
+        "scope": "peer",
+        "id": "fixture",
+        "label": "Fixture peer"
+      },
+      "body": {
+        "title": "failed request",
+        "prompt": "Fixture prompt",
+        "cwd": "fixture",
+        "profile": "dev",
+        "namePrefix": "ck-h-"
+      },
+      "status": "failed",
+      "createdAt": "<timestamp>",
+      "terminalAt": "<timestamp>"
+    }
+  }
+}

@@ -6,6 +6,8 @@ const os = require('os');
 const path = require('path');
 
 const state = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-route-guards-'));
+// This route-only mock never runs the listen callback; supply its existing UI token.
+fs.writeFileSync(path.join(state, '.token'), 'a'.repeat(48), { mode: 0o600 });
 const originalCreateServer = http.createServer;
 const originalSetInterval = global.setInterval;
 const usageMod = require('../usage.js');
@@ -28,7 +30,14 @@ global.setInterval = (callback, delay, ...args) => {
   return timer;
 };
 
-require('../server.js');
+// Route-only harness: model the successful bind's configuration phase without
+// starting background jobs, transport, or PID ownership in this unit process.
+const Module = require('module');
+const serverFile = require.resolve('../server.js');
+const serverModule = new Module(serverFile, module);
+serverModule.filename = serverFile;
+serverModule.paths = Module._nodeModulePaths(path.dirname(serverFile));
+serverModule._compile(fs.readFileSync(serverFile, 'utf8') + '\ninitializeConfig();\n', serverFile);
 http.createServer = originalCreateServer;
 global.setInterval = originalSetInterval;
 
@@ -44,6 +53,7 @@ function request(pathname, options = {}) {
   const response = { status: 0, headers: {}, body: '', ended: false };
   const body = options.body || '';
   const req = {
+    socket: { localPort: 4954 },
     url: pathname,
     method: options.method || 'GET',
     headers: { host: 'localhost:4954', ...(options.headers || {}) },

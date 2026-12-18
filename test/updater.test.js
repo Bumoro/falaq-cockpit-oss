@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const {
   Updater, decideUpdate, normalizeUpdateConfig, readUpdateConfig,
   readStateFile, writeStateFile, sanitizeText,
@@ -27,7 +28,7 @@ function fixture(t, overrides) {
     'rev-list --count HEAD..origin/main': '2',
     'rev-list --count origin/main..HEAD': '0',
     'log --oneline -5 HEAD..origin/main': '2222222 add feature\n3333333 fix bug',
-    'pull --ff-only': '',
+    'merge --ff-only 2222222222222222222222222222222222222222': '',
     ...(overrides || {}),
   };
   const calls = [];
@@ -139,25 +140,25 @@ test('checks and updates are serialized', async (t) => {
   assert.equal(fetches, 2);
 });
 
-test('manual update re-checks guards, records the transition, pulls, then detaches deploy', async (t) => {
+test('manual update re-checks guards, records the transition, fast-forwards to the inspected sha, then detaches deploy', async (t) => {
   const f = fixture(t);
   const spawned = [];
-  const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, now: () => 5678, spawnDeploy: repo => spawned.push(repo) });
+  const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, now: () => 5678, spawnDeploy: (repo, stateDir) => { assert.equal(stateDir, f.stateDir); spawned.push(repo); } });
   const state = await updater.applyUpdate();
   assert.equal(state.status, 'started');
   assert.equal(state.updateStartedAt, 5678);
   assert.equal(state.from, '1111111111111111111111111111111111111111');
   assert.equal(state.to, '2222222222222222222222222222222222222222');
   assert.deepEqual(spawned, [f.repo]);
-  assert.equal(f.calls.at(-1).key, 'pull --ff-only');
+  assert.equal(f.calls.at(-1).key, 'merge --ff-only 2222222222222222222222222222222222222222');
 });
 
-test('a failed pull clears the optimistic updated marker and stays fail-soft', async (t) => {
-  const f = fixture(t, { 'pull --ff-only': new Error('pull failed') });
+test('a failed merge clears the optimistic updated marker and stays fail-soft', async (t) => {
+  const f = fixture(t, { 'merge --ff-only 2222222222222222222222222222222222222222': new Error('merge failed') });
   const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, now: () => 5678, spawnDeploy: () => assert.fail('deploy must not start') });
   const state = await updater.applyUpdate();
   assert.equal(state.status, 'error');
-  assert.equal(state.error, 'pull failed');
+  assert.equal(state.error, 'merge failed');
   assert.equal(state.updateStartedAt, undefined);
   assert.equal(state.from, undefined);
   assert.equal(state.to, undefined);
@@ -174,7 +175,7 @@ test('auto mode applies a safe update immediately after checking', async (t) => 
   assert.equal(state.status, 'started');
   assert.equal(state.updateStartedAt, 7000);
   assert.equal(f.calls.filter(call => call.key === 'fetch --quiet origin').length, 1);
-  assert.equal(f.calls.filter(call => call.key === 'pull --ff-only').length, 1);
+  assert.equal(f.calls.filter(call => call.key === 'merge --ff-only 2222222222222222222222222222222222222222').length, 1);
   assert.deepEqual(spawned, [f.repo]);
 });
 
@@ -183,7 +184,7 @@ test('manual update refuses dirty and diverged repositories without pulling', as
   const dirtyResult = await new Updater({ stateDir: dirty.stateDir, runGit: dirty.runGit, auto: false }).applyUpdate();
   assert.equal(dirtyResult.blocked, 'dirty-tree');
   assert.equal(dirtyResult.status, 'blocked');
-  assert.equal(dirty.calls.some(call => call.key === 'pull --ff-only'), false);
+  assert.equal(dirty.calls.some(call => call.key === 'merge --ff-only 2222222222222222222222222222222222222222'), false);
 
   const exitOne = Object.assign(new Error('not ancestor'), { code: 1 });
   const diverged = fixture(t, {
@@ -192,7 +193,7 @@ test('manual update refuses dirty and diverged repositories without pulling', as
   });
   const divergedResult = await new Updater({ stateDir: diverged.stateDir, runGit: diverged.runGit, auto: false }).applyUpdate();
   assert.equal(divergedResult.blocked, 'diverged');
-  assert.equal(diverged.calls.some(call => call.key === 'pull --ff-only'), false);
+  assert.equal(diverged.calls.some(call => call.key === 'merge --ff-only 2222222222222222222222222222222222222222'), false);
 });
 
 test('missing repo and git failures are persisted and never thrown', async (t) => {
@@ -218,8 +219,201 @@ test('_reconcile: started resolves to ok only after a restart, failed after 10mi
   assert.deepEqual(mk(2000, 5000)._reconcile(started, 'bbb'), { status: 'ok', from: 'aaa', to: 'bbb', at: 1000 });
   // server never restarted (bootAt before start) -> not ok; young -> pending (undefined lastUpdate)
   assert.equal(mk(500, 5000)._reconcile(started, 'bbb'), undefined);
+  assert.equal(mk(2000, 5000)._reconcile({ ...started, deployPending: true }, 'bbb'), undefined);
   // stale (>10min) without confirmation -> failed
   assert.deepEqual(mk(500, 1000 + 10 * 60 * 1000 + 1)._reconcile(started, 'aaa'), { status: 'failed', from: 'aaa', to: 'bbb', at: 1000 });
   // non-started state passes through its lastUpdate
   assert.deepEqual(mk(1, 2)._reconcile({ status: 'blocked', lastUpdate: { status: 'ok', at: 5 } }, 'x'), { status: 'ok', at: 5 });
+});
+
+async function waitFor(test, message) {
+  const deadline = Date.now() + 5000;
+  while (!test() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+  assert.ok(test(), message);
+}
+
+test('detached deploy logs stdout/stderr and records failure after the initiating server exits', async (t) => {
+  const f = fixture(t);
+  const release = path.join(f.repo, 'release');
+  fs.writeFileSync(path.join(f.repo, 'deploy.sh'), `#!${process.execPath}
+console.log('deploy stdout');
+console.error('deploy stderr');
+const fs = require('fs');
+const timer = setInterval(() => {
+  if (fs.existsSync(${JSON.stringify(release)})) { clearInterval(timer); process.exit(23); }
+}, 25);
+setTimeout(() => process.exit(99), 10000).unref();
+`, { mode: 0o755 });
+  const result = spawnSync(process.execPath, ['-e', `
+const { Updater } = require(${JSON.stringify(require.resolve('../updater.js'))});
+const values = ${JSON.stringify(f.values)};
+new Updater({ stateDir: ${JSON.stringify(f.stateDir)}, auto: false,
+  runGit: async (_repo, args) => values[args.join(' ')]
+}).applyUpdate().catch(error => { console.error(error); process.exitCode = 1; });
+`], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 0, result.stderr);
+  const file = path.join(f.stateDir, 'update-state.json');
+  const log = path.join(f.stateDir, 'update-deploy.log');
+  await waitFor(() => fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('deploy stderr'), 'deploy output is logged');
+  const started = readStateFile(file);
+  assert.equal(started.deployPending, true);
+  f.values['rev-parse HEAD'] = f.values['rev-parse origin/main'];
+  f.values['rev-list --count HEAD..origin/main'] = '0';
+  const restarted = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, bootAt: started.updateStartedAt + 1 });
+  assert.equal((await restarted.check()).status, 'started', 'a restarted server must wait for deploy completion');
+  fs.writeFileSync(release, '');
+  await waitFor(() => readStateFile(file).status === 'failed', 'detached supervisor records failure');
+  writeStateFile(file, started); // Model a concurrent check committing its pre-completion snapshot.
+  assert.equal(restarted.getState().status, 'failed', 'completion receipt survives a racing stale write');
+  const failed = await restarted.check();
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.exitCode, 23);
+  assert.equal(failed.lastUpdate.status, 'failed');
+  assert.equal(failed.lastUpdate.exitCode, 23);
+  assert.match(fs.readFileSync(log, 'utf8'), /deploy stdout\ndeploy stderr/);
+  const retries = [];
+  const retry = await new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false,
+    spawnDeploy: repo => retries.push(repo),
+  }).applyUpdate();
+  assert.equal(retry.status, 'started');
+  assert.equal(retry.error, undefined);
+  assert.equal(retry.exitCode, undefined);
+  assert.deepEqual(retries, [f.repo]);
+});
+
+test('successful deploy completion still requires a restarted server before reporting updated', async (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.repo, 'deploy.sh'), '#!/bin/sh\necho deployed\n', { mode: 0o755 });
+  const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, bootAt: 1 });
+  const started = await updater.applyUpdate();
+  await waitFor(() => updater.readState().deployPending === false, 'deploy completion is persisted');
+  assert.equal(updater.readState().exitCode, 0);
+  f.values['rev-parse HEAD'] = f.values['rev-parse origin/main'];
+  f.values['rev-list --count HEAD..origin/main'] = '0';
+  assert.equal((await updater.check()).status, 'started');
+  const restarted = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false, bootAt: started.updateStartedAt + 1 });
+  assert.equal((await restarted.check()).lastUpdate.status, 'ok');
+});
+
+test('long deploy remains pending while its supervisor lives; a lost supervisor fails and permits retry', async (t) => {
+  const f = fixture(t, {
+    'rev-parse HEAD': 'new', 'rev-parse origin/main': 'new',
+    'rev-list --count HEAD..origin/main': '0',
+  });
+  const file = path.join(f.stateDir, 'update-state.json');
+  const started = {
+    status: 'started', from: 'old', to: 'new', updateStartedAt: 1000,
+    deployPending: true, supervisorPid: process.pid,
+    lastUpdate: { status: 'failed', from: 'older', to: 'old', at: 500 },
+  };
+  writeStateFile(file, started);
+  const launches = [];
+  const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false,
+    now: () => 1000 + 25 * 60 * 1000, bootAt: 2000, spawnDeploy: repo => launches.push(repo),
+  });
+  const active = await updater.check();
+  assert.equal(active.status, 'started', 'a real test suite may run longer than ten minutes');
+  assert.equal(active.updateStartedAt, 1000);
+  assert.equal((await updater.applyUpdate()).status, 'started');
+  assert.deepEqual(launches, [], 'an active retry must not launch a competing deploy');
+  f.values['fetch --quiet origin'] = new Error('offline');
+  const offline = await updater.check();
+  assert.equal(offline.status, 'started');
+  assert.equal(offline.updateStartedAt, 1000, 'a check error must retain the active attempt for its completion receipt');
+  f.values['fetch --quiet origin'] = '';
+
+  const exited = spawnSync(process.execPath, ['-e', ''], { timeout: 5000 });
+  assert.equal(exited.status, 0);
+  writeStateFile(file, { ...active, supervisorPid: exited.pid });
+  const failed = await updater.check();
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.deployPending, false);
+  assert.equal(failed.lastUpdate.status, 'failed');
+  assert.equal((await updater.applyUpdate()).status, 'started');
+  assert.deepEqual(launches, [f.repo]);
+});
+
+for (const probe of ['alive', 'EPERM']) {
+  test(`a two-hour ${probe} supervisor expires but refuses a concurrent redeploy retry`, async (t) => {
+    const f = fixture(t, {
+      'rev-parse HEAD': 'new', 'rev-parse origin/main': 'new',
+      'rev-list --count HEAD..origin/main': '0',
+    });
+    const file = path.join(f.stateDir, 'update-state.json');
+    const started = { status: 'started', from: 'old', to: 'new', updateStartedAt: 1000,
+      deployPending: true, supervisorPid: process.pid };
+    writeStateFile(file, started);
+    if (probe === 'EPERM') t.mock.method(process, 'kill', () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }); });
+    const launches = [];
+    const updater = new Updater({ stateDir: f.stateDir, runGit: f.runGit, auto: false,
+      now: () => 1000 + 2 * 60 * 60 * 1000, spawnDeploy: repo => launches.push(repo) });
+    assert.equal(updater._reconcile(started, 'new')?.status, 'failed');
+    const expired = await updater.check();
+    assert.equal(expired.status, 'failed');
+    assert.equal(expired.deployPending, false);
+    writeStateFile(file, started);
+    const retried = await updater.applyUpdate();
+    assert.equal(retried.status, 'failed');
+    assert.equal(retried.lastUpdate.status, 'failed');
+    assert.match(retried.error, /supervisor.*alive.*retry refused/i);
+    assert.equal(retried.updateStartedAt, 1000);
+    assert.deepEqual(launches, []);
+    const afterCheck = await updater.check();
+    assert.equal(afterCheck.status, 'failed');
+    assert.equal((await updater.applyUpdate()).status, 'failed');
+    assert.deepEqual(launches, [], 'persisted expiry must not bypass the guard');
+  });
+}
+
+for (const rotate of [false, true]) {
+  test(`deploy log ${rotate ? 'rotates over one MiB' : 'secures an existing file'} before appending`, (t) => {
+    const f = fixture(t);
+    const log = path.join(f.stateDir, 'update-deploy.log');
+    const previous = rotate ? 'x'.repeat(1024 * 1024 + 1) : 'previous output\n';
+    fs.writeFileSync(log, previous, { mode: rotate ? 0o600 : 0o644 });
+    fs.writeFileSync(path.join(f.repo, 'deploy.sh'), '#!/bin/sh\necho deployed\n', { mode: 0o755 });
+    writeStateFile(path.join(f.stateDir, 'update-state.json'), { updateStartedAt: 1000 });
+    const result = spawnSync(process.execPath, [require.resolve('../updater.js'), '--deploy', f.repo, f.stateDir, '1000'],
+      { encoding: 'utf8', timeout: 5000 });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fs.statSync(log).mode & 0o777, 0o600);
+    assert.equal(fs.readFileSync(log, 'utf8'), rotate ? 'deployed\n' : previous + 'deployed\n');
+    if (rotate) {
+      assert.equal(fs.readFileSync(log + '.1', 'utf8'), previous);
+      assert.equal(fs.statSync(log + '.1').mode & 0o777, 0o600);
+    } else assert.equal(fs.existsSync(log + '.1'), false);
+  });
+}
+
+test('apply deploys exactly the inspected sha even when origin moves before the merge', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-updater-race-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null' };
+  const git = (cwd, ...args) => {
+    const r = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, args.join(' ') + r.stderr);
+    return r.stdout.trim();
+  };
+  const origin = path.join(root, 'origin.git'), author = path.join(root, 'author'), repo = path.join(root, 'repo'), stateDir = path.join(root, 'state');
+  git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(root, 'clone', '-q', origin, author);
+  const commit = message => { fs.writeFileSync(path.join(author, 'f'), message); git(author, 'add', 'f'); git(author, 'commit', '-qm', message); git(author, 'push', '-q', 'origin', 'HEAD:main'); return git(author, 'rev-parse', 'HEAD'); };
+  commit('base');
+  git(root, 'clone', '-q', origin, repo);
+  const A = commit('A');
+  git(repo, 'fetch', '-q', 'origin');
+  fs.mkdirSync(stateDir);
+  fs.writeFileSync(path.join(stateDir, '.repo-root'), repo);
+  const real = require('../updater.js').defaultRunGit;
+  let moved = false;
+  const runGit = async (cwd, args, options) => {
+    // Origin gains B after the apply inspected A and before the tree changes.
+    if (args[0] === 'status' && !moved) { moved = true; commit('B'); }
+    return real(cwd, args, options);
+  };
+  const state = await new Updater({ stateDir, runGit, auto: false, now: () => 1, spawnDeploy: () => {} }).applyUpdate();
+  assert.ok(moved);
+  assert.equal(state.status, 'started', JSON.stringify(state));
+  assert.equal(state.to, A);
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), A, 'the tree ends at the inspected sha, not the newer origin head');
 });

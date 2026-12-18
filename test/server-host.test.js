@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 
 const state = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-host-'));
+fs.writeFileSync(path.join(state, '.token'), 'a'.repeat(48));
 const originalCreateServer = http.createServer;
 const originalSetInterval = global.setInterval;
 let handler;
@@ -20,7 +21,7 @@ process.env.CK_CCUSAGE_CMD = '/usr/bin/false';
 // start 403ing the phone on the next auto-start. Seed it before server.js is required.
 fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({
   clientMap: { keep: 'Me' },
-  allowedHosts: ['my-mac.tail0000.ts.net'],
+  allowedHosts: ['laptop.example-tailnet.ts.net'],
 }));
 
 http.createServer = callback => {
@@ -33,7 +34,14 @@ global.setInterval = (callback, delay, ...args) => {
   return timer;
 };
 
-require('../server.js');
+// Route-only harness: model the successful bind's configuration phase without
+// starting background jobs, transport, or PID ownership in this unit process.
+const Module = require('module');
+const serverFile = require.resolve('../server.js');
+const serverModule = new Module(serverFile, module);
+serverModule.filename = serverFile;
+serverModule.paths = Module._nodeModulePaths(path.dirname(serverFile));
+serverModule._compile(fs.readFileSync(serverFile, 'utf8') + '\ninitializeConfig();\n', serverFile);
 http.createServer = originalCreateServer;
 global.setInterval = originalSetInterval;
 
@@ -48,6 +56,7 @@ function request(host, pathname = '/api/token', options = {}) {
   const headers = { ...(options.headers || {}) };
   if (host !== undefined) headers.host = host;
   const req = {
+    socket: { localPort: options.remote ? 4953 : 4952 },
     url: pathname,
     method: options.method || 'GET',
     httpVersion: options.httpVersion || '1.1',
@@ -67,6 +76,13 @@ function request(host, pathname = '/api/token', options = {}) {
   return response;
 }
 
+test('token endpoint never returns an empty 200 without a valid in-memory token', () => {
+  fs.unlinkSync(path.join(state, '.token'));
+  try {
+    assert.equal(request('127.0.0.1:4952').status, 503);
+  } finally { fs.writeFileSync(path.join(state, '.token'), 'a'.repeat(48)); }
+});
+
 test('rejects an untrusted Host before token and mutating routes', () => {
   const token = request('127.0.0.1:4952').body;
   assert.equal(request('evil.com').status, 403);
@@ -84,18 +100,17 @@ test('accepts loopback Host headers with the actual server port', () => {
   assert.equal(request('localhost:4953').status, 403);
 });
 
-test('accepts a hostname configured through CK_ALLOWED_HOSTS', () => {
-  assert.equal(request('cockpit.tail.example:4952').status, 200);
+test('accepts configured remote hosts only on the remote listener', () => {
+  assert.equal(request('cockpit.tail.example:4952').status, 403);
+  assert.equal(request('cockpit.tail.example:4952', '/api/token', { remote: true }).status, 401);
 });
 
 test('accepts a hostname configured through config.json allowedHosts', () => {
-  // The real Tailscale-fronted case: `tailscale serve` proxies to 127.0.0.1:3847 but forwards its
-  // OWN hostname in Host, so without this the phone view 403s. Bare and :port forms both count —
-  // a TLS front-end forwards no port.
-  assert.equal(request('my-mac.tail0000.ts.net').status, 200);
-  assert.equal(request('my-mac.tail0000.ts.net:4952').status, 200);
-  assert.equal(request('MY-MAC.TAIL0000.TS.NET').status, 200, 'Host is case-insensitive');
-  assert.equal(request('other.tail0000.ts.net').status, 403, 'a different tailnet host is not implied');
+  for (const host of ['laptop.example-tailnet.ts.net', 'laptop.example-tailnet.ts.net:4952', 'LAPTOP.EXAMPLE-TAILNET.TS.NET']) {
+    assert.equal(request(host).status, 403);
+    assert.equal(request(host, '/api/token', { remote: true }).status, 401);
+  }
+  assert.equal(request('other.example-tailnet.ts.net', '/api/token', { remote: true }).status, 403);
 });
 
 test('rejects a smuggled duplicate Host header even when the first one is trusted', () => {

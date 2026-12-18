@@ -1,0 +1,45 @@
+
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Opus 5.5 with high effort · Claude Ultra
+ ▝▝   ▝▝   /private/tmp/spike-cwd
+
+
+∷ SessionStart:startup hook failed
+  bash: .claude/hooks/gsd-session-state.sh: No such file or directory
+
+❯ This is a UI test. Call the AskUserQuestion tool exactly once with exactly 3 questions and nothing else. Q1: header
+  'Color', question 'Which color?', options Red, Green, Blue (single select). Q2: header 'Pets', question 'Which
+  pets?', options Cat, Dog, Fish, multiSelect true. Q3: header 'Name', question 'Which name?', options Alpha, Beta
+  (single select). After I answer, reply with the answers verbatim and stop.
+
+⏺ Answered Claude's questions:
+  ⎿  · Which color? → Green
+     · Which pets? → Cat, Fish
+     · Which name? → Gamma zeta
+
+⏺ - Which color? → Green
+  - Which pets? → Cat, Fish
+  - Which name? → Gamma zeta
+
+✻ Worked for 5s · done 5:18 PM
+
+❯ Second UI test. Call AskUserQuestion exactly once with 3 questions: Q1 header 'Tags', question 'Which tags?', options
+  Fast, Safe, multiSelect true. Q2 header 'City', question 'Which city?', options Kuwait, Doha (single). Q3 header
+  'Size', question 'Which size?', options Small, Large (single). Then reply with the answers verbatim and stop.
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+←  ☒ Tags  ☐ City  ☐ Size  ✔ Submit  →
+
+Which tags?
+
+  1. [ ] Fast
+         Fast
+  2. [✔] Safe
+         Safe
+❯ 3. [ ] Type something
+     Next
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit in Vim · Esc to cancel

@@ -24,7 +24,14 @@ global.setInterval = (callback, delay, ...args) => {
   return timer;
 };
 
-require('../server.js');
+// Route-only harness: model the successful bind's configuration phase without
+// starting background jobs, transport, or PID ownership in this unit process.
+const Module = require('module');
+const serverFile = require.resolve('../server.js');
+const serverModule = new Module(serverFile, module);
+serverModule.filename = serverFile;
+serverModule.paths = Module._nodeModulePaths(path.dirname(serverFile));
+serverModule._compile(fs.readFileSync(serverFile, 'utf8') + '\ninitializeConfig();\n', serverFile);
 http.createServer = originalCreateServer;
 global.setInterval = originalSetInterval;
 
@@ -36,7 +43,7 @@ after(() => {
 
 function request(pathname) {
   const response = { status: 0, headers: {}, body: '' };
-  const req = { url: pathname, method: 'GET', headers: { host: 'localhost:4988' } };
+  const req = { socket: { localPort: 4988 }, url: pathname, method: 'GET', headers: { host: 'localhost:4988' } };
   const res = {
     setHeader(name, value) { response.headers[name.toLowerCase()] = value; },
     writeHead(status, headers = {}) {
@@ -51,7 +58,8 @@ function request(pathname) {
 
 test('friendly pages are routed while the old dashboard remains at /classic', () => {
   const cases = [
-    ['/', 'home.html', /What do you want to do\?/],
+    ['/', 'new.html', /id="ck-nav"/],
+    ['/home', 'home.html', /What do you want to do\?/],
     ['/help', 'help.html', /What “Needs you” means/],
     ['/classic', 'index.html', /Falaq Agent Dashboard/],
     ['/index.html', 'index.html', /Falaq Agent Dashboard/],
@@ -77,6 +85,6 @@ test('chat page is served without a stale browser cache', () => {
   const served = request('/chat');
   assert.equal(served.status, 200);
   assert.match(served.headers['content-type'], /^text\/html/);
-  assert.equal(served.headers['cache-control'], 'no-cache');
+  assert.equal(served.headers['cache-control'], 'no-store');
   assert.match(served.body, /id="chatSidebar"/);
 });

@@ -1,0 +1,177 @@
+{
+ "ask": {
+  "id": "toolu_01JnvmFusdoLJjTXQPs4aJvb",
+  "name": "AskUserQuestion",
+  "input": {
+   "questions": [
+    {
+     "question": "Which color?",
+     "header": "Color",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Red",
+       "description": "Red"
+      },
+      {
+       "label": "Green",
+       "description": "Green"
+      },
+      {
+       "label": "Blue",
+       "description": "Blue"
+      }
+     ]
+    },
+    {
+     "question": "Which pets?",
+     "header": "Pets",
+     "multiSelect": true,
+     "options": [
+      {
+       "label": "Cat",
+       "description": "Cat"
+      },
+      {
+       "label": "Dog",
+       "description": "Dog"
+      },
+      {
+       "label": "Fish",
+       "description": "Fish"
+      }
+     ]
+    },
+    {
+     "question": "Which name?",
+     "header": "Name",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Alpha",
+       "description": "Alpha"
+      },
+      {
+       "label": "Beta",
+       "description": "Beta"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "b": {
+  "id": "toolu_0171BMWt6cKaG535eWjA1PRR",
+  "name": "AskUserQuestion",
+  "input": {
+   "questions": [
+    {
+     "question": "Which tags?",
+     "header": "Tags",
+     "multiSelect": true,
+     "options": [
+      {
+       "label": "Fast",
+       "description": "Fast"
+      },
+      {
+       "label": "Safe",
+       "description": "Safe"
+      }
+     ]
+    },
+    {
+     "question": "Which city?",
+     "header": "City",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Kuwait",
+       "description": "Kuwait"
+      },
+      {
+       "label": "Doha",
+       "description": "Doha"
+      }
+     ]
+    },
+    {
+     "question": "Which size?",
+     "header": "Size",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Small",
+       "description": "Small"
+      },
+      {
+       "label": "Large",
+       "description": "Large"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "c": {
+  "id": "toolu_01LPXXv3yvqLYZ1THvGap4VE",
+  "name": "AskUserQuestion",
+  "input": {
+   "questions": [
+    {
+     "question": "Which day?",
+     "header": "Day",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Sun",
+       "description": "Sun"
+      },
+      {
+       "label": "Mon",
+       "description": "Mon"
+      }
+     ]
+    },
+    {
+     "question": "Which foods?",
+     "header": "Food",
+     "multiSelect": true,
+     "options": [
+      {
+       "label": "Rice",
+       "description": "Rice"
+      },
+      {
+       "label": "Bread",
+       "description": "Bread"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "d": {
+  "id": "toolu_01L4GywtKFRqr9QUvgdLvRgk",
+  "name": "AskUserQuestion",
+  "input": {
+   "questions": [
+    {
+     "question": "Which drink?",
+     "header": "Pick",
+     "multiSelect": false,
+     "options": [
+      {
+       "label": "Tea",
+       "description": "Tea"
+      },
+      {
+       "label": "Coffee",
+       "description": "Coffee"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

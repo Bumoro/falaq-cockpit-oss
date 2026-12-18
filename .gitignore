@@ -1,12 +1,10 @@
-# Runtime state (created on the local machine, never committed)
-sessions/
-server*.pid
-src/server.pid
-.token
+src/watchers/*.json
 .slack-webhook
 src/.slack-webhook
-
-# Local, machine-specific config — seeded from the *.template files by install.sh
-src/config.json
-src/watchers/*.json
+sessions/
+src/server.pid
+server*.pid
 !src/watchers/*.template.json
+src/config.json
+.claude/worktrees/
+graphify-out/

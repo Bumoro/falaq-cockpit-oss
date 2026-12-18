@@ -31,8 +31,8 @@ test('chat cards share live anatomy and expose delegated answer controls', () =>
     assert.ok(chat.includes(fragment), `missing live-style card fragment: ${fragment}`);
   }
   assert.match(chat, /function pendingCardHTML\(name,pending\)/);
-  assert.match(chat, /providerKey\(s&&s\.provider\?s:c\)/, 'provider badge must come from the matched live session');
-  assert.match(chat, /pendingCardHTML\(c\.name,s\.pending\)/);
+  assert.match(chat, /providerKey\(card\)/, 'provider badge must come from the matched live session');
+  assert.match(chat, /pendingCardHTML\(c\.name,card\.pending\)/);
   assert.match(chat, /pendingCardHTML\(NAME,p\)/);
   assert.match(chat, /data-action="answer-card" data-chat="\$\{esc\(name\)\}" data-key="\$\{esc\(o\.key\)\}"/);
   assert.match(chat, /closest\('\[data-action="answer-card"\]'\)/);
@@ -61,7 +61,7 @@ test('chat answered latch survives polling for two minutes and rolls back failur
   assert.match(chat, /Date\.now\(\)-at<120000/);
   assert.match(chat, /answeredPending\.set\(pkey,Date\.now\(\)\)/);
   assert.match(chat, /answeredPending\.delete\(pkey\)/);
-  assert.match(chat, /\/api\/chats\/\$\{encodeURIComponent\(name\)\}\/keys/);
+  assert.match(chat, /\/api\/chats\/\$\{encodeURIComponent\(name\)\}\/\$\{el\.dataset\.menuHash\?'menu-key':'approve'\}/);
 });
 
 test('chat theme is restored before paint and cycles System Light Dark', () => {
@@ -90,4 +90,30 @@ test('chat explicit themes carry the same palette tokens as the established live
     assert.equal(light[token], base[token], `${token}: explicit light must match the default palette`);
     assert.equal(dark[token], liveDark[token], `${token}: chat dark must match live dark`);
   }
+});
+
+
+test('chat approval buttons send the displayed prompt ID to the checked endpoint', async () => {
+  const calls = [];
+  const button = { dataset: { chat: 'ck-test', key: '1', pkey: 'ck-test-prompt-a', promptId: 'prompt-a' }, innerHTML: 'Yes' };
+  const context = vm.createContext({
+    CK_NAME: /^ck-[a-z0-9-]+$/, answeredPending: new Map(), lastJSON: '',
+    document: { querySelectorAll: () => [button] }, H: () => ({ 'x-cockpit-token': 'test' }),
+    setTimeout: () => {}, alert: message => assert.fail(message),
+    fetch: async (url, options) => { calls.push({ url, options }); return { ok: true }; },
+    esc: value => String(value).replaceAll('"', '&quot;'), pendingKey: () => 'ck-test-prompt-a', isAnswered: () => false,
+  });
+  const renderStart = chat.indexOf('function approvalTargetHTML(');
+  vm.runInContext(chat.slice(renderStart, chat.indexOf('function chatCardHTML(', renderStart)), context);
+  // A permission card offers Yes only when it can show what Yes approves.
+  const rendered = context.pendingCardHTML('ck-test', { kind: 'permission', promptId: 'prompt-"a', displayCommand: 'ls', options: [{ key: '1', label: 'Yes' }] });
+  assert.match(rendered, /data-prompt-id="prompt-&quot;a"/);
+  const start = chat.indexOf('async function answerCard(');
+  vm.runInContext(chat.slice(start, chat.indexOf('async function send(', start)), context);
+  await context.answerCard(button);
+  assert.equal(calls[0].url, '/api/chats/ck-test/approve');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].options.body), { choice: '1', promptId: 'prompt-a' });
+  await context.answerCard(button);
+  assert.equal(calls.length, 1, 'existing duplicate-click latch remains effective');
 });

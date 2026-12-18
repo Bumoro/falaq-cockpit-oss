@@ -198,15 +198,41 @@ function send(chatName, model, text, opts = {}) {
   return generation;
 }
 
+// Both run on every 2.5 s Ollama session refresh: re-read a file only when its identity changes.
+// Cached values are shared; callers must not mutate them.
+const fileKey = st => st.ino + ':' + st.size + ':' + st.mtimeMs;
+let chatModelsCache = { key: '', models: new Map() };
 function loadChatModels() {
   try {
-    const chats = JSON.parse(fs.readFileSync(path.join(stateDir(), 'chats.json'), 'utf8'));
-    return new Map((Array.isArray(chats) ? chats : [])
+    const file = path.join(stateDir(), 'chats.json'), key = file + '\0' + fileKey(fs.statSync(file));
+    if (chatModelsCache.key === key) return chatModelsCache.models;
+    const chats = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const models = new Map((Array.isArray(chats) ? chats : [])
       .filter(chat => chat && chat.mediated && chat.provider === 'ollama')
       .map(chat => [chat.name, chat.model]));
+    chatModelsCache = { key, models };
+    return models;
   } catch (e) {
     return new Map();
   }
+}
+
+const latestTurns = new Map();
+function latestTokenTurn(chatName) {
+  const file = chatFile(chatName);
+  let st;
+  try { st = fs.statSync(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const hit = latestTurns.get(file);
+  if (hit && hit.key === fileKey(st)) return hit.turn;
+  let turn = null;
+  for (const entry of history(chatName)) {
+    if (entry.role !== 'assistant' || !entry.tokens) continue;
+    if (!turn || Date.parse(entry.ts) >= Date.parse(turn.ts)) turn = entry;
+  }
+  latestTurns.delete(file);
+  latestTurns.set(file, { key: fileKey(st), turn });
+  if (latestTurns.size > 256) latestTurns.delete(latestTurns.keys().next().value);
+  return turn;
 }
 
 function contextFor(model) {
@@ -217,10 +243,8 @@ function contextFor(model) {
       if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue;
       const chatName = entry.name.slice(0, -6);
       if (chats.get(chatName) !== model) continue;
-      for (const turn of history(chatName)) {
-        if (turn.role !== 'assistant' || !turn.tokens) continue;
-        if (!latest || Date.parse(turn.ts) >= Date.parse(latest.ts)) latest = turn;
-      }
+      const turn = latestTokenTurn(chatName);
+      if (turn && (!latest || Date.parse(turn.ts) >= Date.parse(latest.ts))) latest = turn;
     }
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
@@ -235,6 +259,7 @@ function contextFor(model) {
 module.exports = {
   send,
   history,
+  chatFile,
   contextFor,
   isBusy,
   busyModels,

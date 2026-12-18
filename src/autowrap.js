@@ -27,8 +27,9 @@ function readConfig() {
 }
 
 // The registry's model list can change between launch and restart (a model retired upstream). A
-// continuation must not fail on a stale saved model: fall back to the provider's current default
-// (and a matching effort) instead. Registry errors keep the saved values (createChat still validates).
+// continuation must not fail on a stale saved model. A Claude chat stays in its own family, else sonnet,
+// so unattended work does not move to a costlier one while either is offered; the rest use the default.
+// Registry errors keep the saved values (createChat still validates).
 function continuationModel(chat) {
   const provider = chat.provider || 'claude';
   let model = chat.model;
@@ -36,7 +37,8 @@ function continuationModel(chat) {
   try {
     const models = require('./models');
     if (!model || !models.isAllowedModel(provider, model)) {
-      model = models.defaultModel(provider);
+      const family = provider === 'claude' ? [models.CLAUDE_ALIASES.find(alias => String(model).includes(alias)), 'sonnet'] : [];
+      model = family.find(id => models.isAllowedModel(provider, id)) || models.defaultModel(provider);
       effort = undefined;
     }
     const efforts = models.effortsFor(provider, model) || [];
@@ -62,18 +64,24 @@ function saveState(value) {
     try { fs.appendFileSync(path.join(stateDir(), 'error.log'), new Date().toISOString() + ' autowrap saveState ' + ((e && e.message) || e) + '\n'); } catch (_) {}
   }
 }
+// A screen that cannot be read, or tells nothing, counts as "agents working".
+function agentsOnScreen(read) {
+  try { return require('./pane-segments').agentsListed(read()) !== false; }
+  catch (_) { return true; }
+}
 function realDeps() {
   const chats = require('./chats.js');
   const transcript = require('./transcript.js');
+  // sendInput is injected by the server: it must carry the permission-dialog guard.
   return {
-    sendInput: chats.sendInput,
     createChat: chats.createChat,
     listChats: chats.listChats,
     readTranscript: transcript.readTranscript,
+    agentsWorking: name => agentsOnScreen(() => chats.screen(name, 1)),
   };
 }
 
-function tick(sessions, deps, now) {
+function tick(sessions, deps, now, restartHermes) {
   const config = readConfig();
   const io = deps || realDeps();
   const clock = typeof now === 'function' ? now() : (typeof now === 'number' ? now : Date.now());
@@ -84,6 +92,10 @@ function tick(sessions, deps, now) {
 
   for (const id of Object.keys(state)) {
     if (!present.has(id)) { delete state[id]; changed = true; }
+    else if (restartExpired(state[id], clock)) {
+      state[id] = { ...state[id], phase: 'restart-refused', reason: 'restart expired; check for an existing continuation before wrapping again' };
+      changed = true;
+    }
   }
 
   for (const s of current) {
@@ -92,8 +104,10 @@ function tick(sessions, deps, now) {
     // expose context percentages for the passive UI warning, but must never enter this relaunch flow.
     if ((s.provider || 'claude') !== 'claude') continue;
     const existing = state[s.sessionId];
+    // Agents can outlive the main turn: a chat is free to type into then, but not to wrap or replace.
+    const agentsWorking = () => !!s.liveAgents?.length || !!io.agentsWorking?.(s.chatName);
     // Safety-critical: injection is permitted only at the explicit idle REPL state.
-    if (!existing && config.enabled && s.chatName && s.context && s.context.pct >= config.thresholdPct && s.state === 'idle') {
+    if (!existing && config.enabled && s.chatName && s.context && s.context.pct >= config.thresholdPct && s.state === 'idle' && !agentsWorking()) {
       try {
         io.sendInput(s.chatName, WRAP_MSG);
         state[s.sessionId] = { phase: 'wrapped', wrappedAt: clock };
@@ -113,7 +127,7 @@ function tick(sessions, deps, now) {
       const matches = [...cleaned.matchAll(/<RESUME>([\s\S]+?)<\/RESUME>/g)];
       if (!matches.length) continue;
       const resume = matches[matches.length - 1][1].trim();
-      if (!resume) continue;
+      if (!resume || agentsWorking()) continue;
       const chat = (io.listChats() || []).find(c => c.name === s.chatName);
       if (!chat) continue;
       const opts = {
@@ -124,6 +138,24 @@ function tick(sessions, deps, now) {
         profile: chat.profile,
       };
       if (chat.provider) opts.provider = chat.provider;
+      if (chat.createdBy) opts.createdBy = chat.createdBy;
+      if (chat.createdBy?.scope === 'hermes') {
+        // Reserve the state before asynchronous policy/ledger work so later ticks cannot duplicate it.
+        existing.phase = 'restarting';
+        existing.restartingAt = clock;
+        changed = true;
+        Promise.resolve().then(() => {
+          if (!restartHermes) throw new Error('Hermes continuation handler unavailable');
+          return restartHermes(chat, opts);
+        }).then(() => complete('restarted'), error => complete(error.chat ? 'restarted' : 'restart-refused', error.chat ? 'started, first prompt not delivered: ' + error.message : error.message));
+        function complete(phase, reason) {
+          const latest = loadState();
+          if (latest[s.sessionId]?.phase !== 'restarting' || latest[s.sessionId].wrappedAt !== existing.wrappedAt) return;
+          latest[s.sessionId] = { ...latest[s.sessionId], phase, ...(reason ? { reason } : {}) };
+          saveState(latest);
+        }
+        continue;
+      }
       io.createChat(opts, () => {});
       existing.phase = 'restarted';
       changed = true;
@@ -138,11 +170,15 @@ function tick(sessions, deps, now) {
 // (b) lets autoRestart continue the session from its <RESUME> block. Re-marking an already
 // wrapped/restarted session is intentional — the operator asked for a fresh wrap, and extraction
 // always takes the LAST resume block in the transcript.
+function restartExpired(entry, clock) {
+  return entry?.phase === 'restarting' && clock - (entry.restartingAt ?? entry.wrappedAt ?? 0) > 10 * 60 * 1000;
+}
 function markWrapped(sessionId, now) {
   if (!sessionId) return;
   const state = loadState();
+  if (state[sessionId]?.phase === 'restarting' && !restartExpired(state[sessionId], typeof now === 'number' ? now : Date.now())) return;
   state[sessionId] = { phase: 'wrapped', wrappedAt: typeof now === 'number' ? now : Date.now() };
   saveState(state);
 }
 
-module.exports = { tick, readConfig, markWrapped, WRAP_MSG, _stateFile, _continuationModel: continuationModel };
+module.exports = { tick, agentsOnScreen, realDeps, readConfig, markWrapped, WRAP_MSG, _stateFile, _continuationModel: continuationModel };

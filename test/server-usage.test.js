@@ -1,3 +1,4 @@
+const { stopServer } = require('./_server-helper');
 // ~/.claude/agent-dashboard/test/server-usage.test.js
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -5,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3897;
@@ -29,7 +31,7 @@ test('/api/usage serves the cache; /api/sessions includes context', async () => 
     stdio: 'ignore',
   });
   try {
-    await new Promise(r => setTimeout(r, 700));
+    await waitForServer(BASE, srv);
     const usage = await (await fetch(`${BASE}/api/usage`)).json();
     assert.equal(usage.block.totalTokens, 999);
     assert.equal(usage.framing, undefined, 'volume mode omits framing');
@@ -54,5 +56,5 @@ test('/api/usage serves the cache; /api/sessions includes context', async () => 
     assert.equal(cx.provider, 'codex');
     assert.equal(cx.state, 'running');
     assert.equal((await fetch(`${BASE}/api/sessions`)).status, 200);
-  } finally { srv.kill(); fs.rmSync(codexDir, { recursive: true, force: true }); }
+  } finally { await stopServer(srv); fs.rmSync(codexDir, { recursive: true, force: true }); }
 });

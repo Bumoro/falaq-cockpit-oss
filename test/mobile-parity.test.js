@@ -43,16 +43,16 @@ test('desktop, mobile, and chat picker use identical named card palettes', () =>
 });
 
 test('chat picker cards expose cockpit parity details', () => {
-  assert.match(chat, /cardColor\(c\.name\)/);
+  assert.match(chat, /cardColor\(c\?c\.name:card\.sessionId\)/);
   assert.match(chat, /style="--card-accent:\$\{esc\(color\.hex\)\}"/);
   assert.match(chat, /function colorTag\(color\).*<i><\/i>\$\{esc\(color\.name\)\}/);
   assert.match(chat, /function ctxHtml\(c\)/);
-  assert.match(chat, /\$\{ctxHtml\(s\.context\)\}/);
-  assert.match(chat, /<span class="badge provider">\$\{esc\(providerKey\(s&&s\.provider\?s:c\)\)\}<\/span>/);
+  assert.match(chat, /\$\{ctxHtml\(card\.context\)\}/);
+  assert.match(chat, /<span class="badge provider">\$\{esc\(providerKey\(card\)\)\}<\/span>/);
   assert.match(chat, /c\.profile==='nondev'\?'<span class="badge">Safe<\/span>'/);
-  assert.match(chat, /s\.state==='needs_you'&&s\.needsYou&&s\.needsYou\.message/);
-  assert.match(chat, /class="needs-msg">\$\{esc\(s\.needsYou\.message\)\}/);
-  assert.match(chat, /Last activity · \$\{s\.lastActivityAt\?esc\(cardAgo\(s\.lastActivityAt\)\):'—'\}/);
+  assert.match(chat, /card\._d==='needs_you'&&card\.needsYou&&card\.needsYou\.message/);
+  assert.match(chat, /class="needs-msg">\$\{esc\(card\.needsYou\.message\)\}/);
+  assert.match(chat, /Last activity · \$\{card\.lastActivityAt\?esc\(cardAgo\(card\.lastActivityAt\)\):'—'\}/);
   assert.match(chat, /class="open new-chat-mobile" data-new/);
 });
 
@@ -64,8 +64,11 @@ test('mobile opens its new-chat sheet from the chat picker hash link', () => {
 });
 
 test('mobile polling aborts stalled fetches and clears each timeout', () => {
-  assert.match(mobile, /function json\(path,options\).*new AbortController\(\).*9000.*signal:controller\.signal.*await r\.json\(\).*clearTimeout\(timer\)/s);
-  assert.match(mobile, /if\(!TOKEN\).*new AbortController\(\).*9000.*fetch\('\/api\/token',\{signal:controller\.signal\}\).*await r\.text\(\).*clearTimeout\(timer\)/s);
+  assert.match(mobile, /function json\(path,options,ms=9000\).*new AbortController\(\).*controller\.abort\(\),ms\).*signal:controller\.signal.*await r\.json\(\).*clearTimeout\(timer\)/s);
+  // Sessions get a short deadline so a frozen server shows offline within one poll interval.
+  assert.match(mobile, /json\('\/api\/sessions',\{\},6000\)/);
+  assert.match(mobile, /if\(!TOKEN\)\{TOKEN=await fleetRequest\('\/api\/token',\{\},pairingTokenResponse,9000\)/);
+  assert.match(mobile, /async function fleetRequest[\s\S]*Promise\.race[\s\S]*controller\.abort\(\)[\s\S]*clearTimeout\(timeout\)/);
 });
 
 test('mobile context details include warning states, token totals, and unavailable limits', () => {
@@ -89,7 +92,7 @@ test('mobile remembers answered pending questions across polling renders', () =>
   assert.match(mobile, /const answeredPending=new Map\(\)/);
   assert.match(mobile, /function pendingKey\(name,pending\)/);
   assert.match(mobile, /function isAnswered\(name,pending\)/);
-  assert.match(mobile, /isAnswered\(x\.chat\.name,pending\)/);
+  assert.match(mobile, /isAnswered\(name,pending\)/);
   assert.match(mobile, /data-pkey="\$\{esc\(pkey\)\}"/);
   assert.match(mobile, /answeredPending\.set\(pkey,Date\.now\(\)\)/);
   assert.match(mobile, /answeredPending\.delete\(pkey\)/);
@@ -112,8 +115,9 @@ test('mobile new-chat bottom sheet mirrors provider options and submits through 
   assert.match(mobile, /safe\.disabled=isCodex\|\|isOllama\|\|isAgy/);
   assert.match(mobile, /data-action="open-new-chat"/);
   assert.match(mobile, /el\.dataset\.action==='create-chat'/);
-  assert.match(mobile, /fetch\('\/api\/chats',\{method:'POST',headers:H\(\),body:JSON\.stringify\(body\)\}\)/);
-  assert.match(mobile, /location='\/chat\?name='\+encodeURIComponent\(chat\.name\)/);
+  assert.match(mobile, /timedFetch\('\/api\/chats',\{method:'POST',headers:\{\.\.\.H\(\),\.\.\.\(key\?\{'Idempotency-Key':key\}:\{\}\)\},body:JSON\.stringify\(body\)\},CREATE_MS,false\)/);
+  assert.doesNotMatch(mobile, /tapFetch\('\/api\/chats',/, 'chat creation is not a 10 s tap');
+  assert.match(mobile, /linkedChat=\{host:'',name:chat\.name,/);
 });
 
 test('controlled mobile cards expose delegated wrap and kill confirmation flows', () => {

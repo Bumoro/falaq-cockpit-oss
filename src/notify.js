@@ -138,9 +138,43 @@ function slackEscape(value) {
 
 function buildMessage(session, rawConfig) {
   const config = normalizeConfig(rawConfig);
+  if (session && session.approvalRequests) {
+    const count = session.approvalRequests.length;
+    const title = `Approve ${count} dev chat${count === 1 ? '' : 's'} · ${truncate(session.approvalPeerLabel, 100)}`;
+    const requests = session.approvalRequests.map(request => slackEscape(truncate(request.needsYou.message))).join('\n');
+    return `🔴 Needs you: ${slackEscape(title)}\n${requests}\n${config.url}`;
+  }
   const title = truncate(session && (session.purposeTitle || session.chatName || session.sessionId), 120) || 'Session';
-  const prompt = truncate(session && ((session.pending && session.pending.title) || (session.needsYou && session.needsYou.message) || session.lastPrompt)) || 'Waiting for your response.';
+  const prompt = truncate(session && ((session.pending && (session.pending.bindingTitle ?? session.pending.title)) || (session.needsYou && session.needsYou.message) || session.lastPrompt)) || 'Waiting for your response.';
   return `🔴 Needs you: ${slackEscape(title)}\n${slackEscape(prompt)}\n${config.url}`;
+}
+
+// Approval requests share the existing delayed, episode-deduplicated needs-you channel.
+function approvalSessions(entries) {
+  return (entries || []).filter(entry => entry.status === 'pending').map(entry => ({
+    sessionId: 'approval:' + entry.id,
+    approvalActorId: entry.requestedBy.id,
+    approvalPeerLabel: entry.requestedBy.label || entry.requestedBy.id,
+    state: 'needs_you', chatAlive: true,
+    purposeTitle: 'Approve dev chat · ' + (entry.requestedBy.label || entry.requestedBy.id),
+    needsYou: { at: entry.createdAt, message: 'Workspace: ' + entry.body.cwd + ' · ' + (entry.body.prompt || entry.body.title || 'New dev chat') },
+  }));
+}
+
+// Preserve per-request episode guards, but combine all due requests from one peer per tick.
+function combineApprovalNotifications(sessions) {
+  const combined = [], peers = new Map();
+  for (const session of sessions) {
+    if (!session.approvalActorId) { combined.push(session); continue; }
+    let group = peers.get(session.approvalActorId);
+    if (!group) {
+      group = { ...session, approvalRequests: [] };
+      peers.set(session.approvalActorId, group);
+      combined.push(group);
+    }
+    group.approvalRequests.push(session);
+  }
+  return combined;
 }
 
 function postSlack(payload) {
@@ -232,7 +266,7 @@ class Notifier {
       if (!saveNotifyState(this.stateDir, state)) return { ...this.getStatus(config), lastError: 'state-save-failed' };
       if (idleReason) return this.getStatus(config);
 
-      for (const session of decision.notifications) {
+      for (const session of combineApprovalNotifications(decision.notifications)) {
         let result;
         try {
           result = await this.postSlack({ token, channel: config.slackChannelId, text: buildMessage(session, config) });
@@ -262,6 +296,7 @@ class Notifier {
 module.exports = {
   DEFAULTS,
   Notifier,
+  approvalSessions,
   buildMessage,
   decideNotifications,
   loadNotifyState,

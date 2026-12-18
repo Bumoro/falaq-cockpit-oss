@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3927;
@@ -25,7 +26,7 @@ test('/api/dispatch merges config, writes run queue, and kills active fleet', as
   // resurrects a real cockpit server on this test port (the 39xx zombie).
   const srv = spawn('node', [path.join(DIR, 'server.js')], { env: { ...process.env, AGENT_DASHBOARD_PORT: String(PORT), COCKPIT_DIR: state, CK_CCUSAGE_CMD: '/usr/bin/false', CK_TMUX_BIN: tmux, CK_TMUX_LOG: tmuxLog, CK_CLAUDE_BIN: '/usr/bin/true' }, stdio: 'ignore' });
   try {
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await waitForServer(BASE, srv);
     assert.equal((await fetch(`${BASE}/api/dispatch`)).status, 403);
     const token = await (await fetch(`${BASE}/api/token`)).text();
     const headers = { 'x-cockpit-token': token, 'Content-Type': 'application/json' };

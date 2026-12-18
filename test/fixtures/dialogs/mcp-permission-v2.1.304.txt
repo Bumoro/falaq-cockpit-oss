@@ -1,0 +1,15 @@
+Claude Code v2.1.304
+────────────────────────────────────────────────────────────────
+Tool use
+
+  example - inspect (MCP)
+  Inspect the example record.
+  {"record":"fruit"}
+
+Do you want to proceed?
+
+❯ 1. Yes
+  2. Yes, and don't ask again for example - inspect commands
+  3. No
+
+Esc to cancel

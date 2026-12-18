@@ -163,3 +163,21 @@ test('a new needs-you episode between ticks (needsYou.at changed) notifies again
   const msg = buildMessage({ purposeTitle: '<!channel> & co', lastPrompt: 'hi <@U123>' }, cfg);
   assert.ok(msg.includes('&lt;!channel&gt; &amp; co') && msg.includes('&lt;@U123&gt;'));
 });
+
+test('approval requests produce one combined notification per peer per tick', async t => {
+  const { approvalSessions } = require('../notify.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notifier-combined-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, '.slack-bot-token'), 'xoxb-test');
+  const posts = [];
+  const notifier = new Notifier({ stateDir: dir, now: () => BASE, postSlack: async payload => { posts.push(payload); return { ok: true }; } });
+  const entries = ['a', 'a', 'a', 'b', 'b'].map((peer, i) => ({ id: String(i), status: 'pending', createdAt: BASE, requestedBy: { id: peer, label: peer === 'a' ? '<@USER>' : 'Other' }, body: { cwd: 'cockpit', prompt: 'request-' + i } }));
+  const sessions = approvalSessions(entries);
+  await notifier.tick(sessions, { ...config, delaySec: 0 });
+  assert.equal(posts.length, 2);
+  assert.match(posts[0].text, /Approve 3 dev chats · &lt;@USER&gt;/);
+  for (let i = 0; i < 3; i++) assert.match(posts[0].text, new RegExp('request-' + i));
+  assert.match(posts[1].text, /Approve 2 dev chats · Other/);
+  await notifier.tick(sessions, { ...config, delaySec: 0 });
+  assert.equal(posts.length, 2, 'combined delivery still consumes each request episode');
+});

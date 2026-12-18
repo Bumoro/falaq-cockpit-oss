@@ -1,0 +1,14 @@
+Claude Code v2.1.304
+────────────────────────────────────────────────────────────────
+Fetch
+
+  https://example.com/fruit
+  Summarize the fruit page.
+
+Do you want to proceed?
+
+❯ 1. Yes
+  2. Yes, and don't ask again for example.com
+  3. No
+
+Esc to cancel

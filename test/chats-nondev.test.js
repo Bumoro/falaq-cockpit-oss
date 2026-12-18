@@ -16,7 +16,7 @@ function setup(t) {
   t.after(() => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(ndroot, { recursive: true, force: true }); });
   const rec = path.join(dir, 'tmux-args.log');
   const recorder = path.join(dir, 'tmux');
-  fs.writeFileSync(recorder, `#!/bin/bash\nprintf '%s\\n' "$*" >> "${rec}"\ncase "$1" in\n  has-session) exit 1;;\n  capture-pane) echo "? for shortcuts";;\nesac\nexit 0\n`, { mode: 0o755 });
+  fs.writeFileSync(recorder, `#!/bin/bash\nprintf '%s\\n' "$*" >> "${rec}"\ncase "$1" in\n  has-session) exit 1;;\n  capture-pane) echo "────────\n❯ \n────────\n? for shortcuts";;\nesac\nexit 0\n`, { mode: 0o755 });
   process.env.COCKPIT_DIR = dir;
   process.env.CK_NONDEV_ROOT = ndroot;
   process.env.CK_TMUX_BIN = recorder;
@@ -29,14 +29,15 @@ function seedRealProfile(dir) {
   fs.copyFileSync(REAL_PROFILE, path.join(dir, 'nondev-profile.json'));
 }
 
-test('dev launch (default) has NO permission flags and no forced workspace', (t, done) => {
+test('dev launch (default) injects evidence deny floors without forcing a workspace', (t, done) => {
   const { dir, rec, chats } = setup(t);
   chats.createChat({ title: 'dev one', cwd: dir, model: 'sonnet', effort: 'medium' }, (err) => {
     assert.ifError(err);
     const log = fs.readFileSync(rec, 'utf8');
     assert.ok(/new-session/.test(log));
     assert.ok(!/--setting-sources/.test(log), 'dev must not get --setting-sources');
-    assert.ok(!/--settings/.test(log), 'dev must not get --settings');
+    assert.ok(/--settings/.test(log), 'dev receives the evidence forgery floor');
+    for (const rule of chats.evidenceDenyRules(dir)) assert.ok(log.includes(rule), 'dev command includes ' + rule);
     assert.strictEqual(chats.listChats().find(c => c.title === 'dev one').profile, 'dev');
     done();
   });
@@ -65,6 +66,7 @@ test('nondev launch adds the flags, uses a FRESH per-session workspace, and gene
     assert.ok(prof.permissions.deny.includes(homeFloor), 'resolved absolute write floor for ~/.claude retained');
     assert.ok(!/__HOME__|__MIRROR__|__COCKPIT__/.test(JSON.stringify(prof)), 'no portability placeholder remains');
     assert.ok(prof.permissions.deny.length >= 80, 'full deny floor retained');
+    for (const rule of chats.evidenceDenyRules(dir)) assert.ok(prof.permissions.deny.includes(rule));
     done();
   });
 });
@@ -374,6 +376,28 @@ test('startupDialogAction answers each real startup dialog correctly', (t) => {
   assert.equal(chats.startupDialogAction('Do you trust the files in this folder?\n  1. Yes, proceed\n> 2. No, exit\n', 'dev'), 'trust-down');
 });
 
+test('Codex 0.159.3 trust dialog confirms only the selected accept option', (t) => {
+  const { chats } = setup(t);
+  const frame = fs.readFileSync(path.join(__dirname, 'fixtures/codex-mini-idle-yolo.txt'), 'utf8');
+  assert.equal(chats.startupDialogAction(frame, 'dev'), 'trust-enter');
+  assert.equal(chats.startupDialogAction('Trust this folder?', 'dev'), null, 'incomplete dialog fails closed');
+  assert.equal(chats.startupDialogAction(frame.replace('  2. Quit', '› 2. Quit'), 'dev'), null, 'ambiguous selection fails closed');
+  const quitSelected = frame.replace('› 1. Trust and continue', '  1. Trust and continue').replace('  2. Quit', '› 2. Quit');
+  assert.equal(chats.startupDialogAction(quitSelected, 'dev'), null, 'never press Enter on Quit');
+  assert.equal(chats.startupDialogAction(frame.replace('› 1.', '  1.'), 'dev'), null, 'require a visible accept cursor');
+});
+
+test('startupDialogAction never confirms a Codex update offer', (t) => {
+  const { chats } = setup(t);
+  for (const offer of ['Update available', 'Update now', 'npm install -g @openai/codex']) {
+    for (const profile of ['dev', 'nondev', 'dispatch']) {
+      const frame = offer + '\nTrust this folder?\n› 1. Trust and continue\n  2. Quit\nenter continue · esc quit';
+      assert.equal(chats.startupDialogAction(frame, profile), null, offer);
+      assert.equal(chats.startupDialogAction(offer + '\n❯ 1. Yes, allow external imports', profile), null, offer);
+    }
+  }
+});
+
 // ---- settle-loop WIRING (not just the pure function): a stateful stub serves the imports dialog
 // first, then the footer — a promptless nondev chat must type the literal '2' decline, and the
 // profiles-dir floors must land in its generated profile. Pins the loop itself against a revert
@@ -393,7 +417,7 @@ if [ "$1" = "capture-pane" ]; then
     echo "  ❯ 1. Yes, allow external imports"
     echo "    2. No, disable external imports"
   else
-    echo "manual mode on · ? for shortcuts"
+    echo "────────\n❯ \n────────\nmanual mode on · ? for shortcuts"
   fi
 fi
 exit 0

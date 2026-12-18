@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// Usage: cockpit-mcp-check <base-url-or-mcp-url> <tokenFile>
+// Health uses an authenticated MCP ping: no UI token or paired cookie is needed.
+const fs = require('fs');
+
+async function main() {
+  const [address, tokenFile, ...extra] = process.argv.slice(2);
+  if (!address || !tokenFile || extra.length) throw new Error('usage: cockpit-mcp-check <url> <tokenFile>');
+  const endpoint = new URL(address);
+  if (!['http:', 'https:'].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw new Error('URL must be HTTP(S), without credentials, query, or fragment');
+  }
+  const basePath = endpoint.pathname.replace(/\/$/, '');
+  endpoint.pathname = basePath.endsWith('/mcp') ? basePath : basePath + '/mcp';
+  const token = fs.readFileSync(tokenFile, 'utf8').trim();
+  if (!/^[a-f0-9]{64}$/i.test(token)) throw new Error('tokenFile must contain one scoped Cockpit token');
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+  let protocolVersion;
+  async function rpc(id, method, params) {
+    const response = await fetch(endpoint, { method: 'POST', redirect: 'error', headers: {
+      ...headers, ...(protocolVersion ? { 'MCP-Protocol-Version': protocolVersion } : {}),
+    }, body: JSON.stringify({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), method, ...(params ? { params } : {}) }), signal: AbortSignal.timeout(15000) });
+    if (id === undefined) {
+      if (response.status !== 202 || (await response.text()) !== '') throw new Error('initialized notification rejected');
+      return;
+    }
+    if (!response.ok) throw new Error(`${method}: HTTP ${response.status}`);
+    if (!/^application\/json(?:;|$)/i.test(response.headers.get('content-type') || '')) throw new Error(`${method}: expected JSON`);
+    const body = await response.json();
+    if (body.jsonrpc !== '2.0' || body.id !== id || body.error || !body.result || body.result.isError) throw new Error(`${method}: invalid or failed MCP result`);
+    return body.result;
+  }
+  await rpc(1, 'ping');
+  console.log('PASS health (MCP ping)');
+  const init = await rpc(2, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'cockpit-mcp-check', version: '1' } });
+  if (init.serverInfo?.name !== 'falaq-cockpit' || !['2025-06-18', '2025-03-26'].includes(init.protocolVersion) || !init.capabilities?.tools) throw new Error('initialize: unexpected server or capabilities');
+  protocolVersion = init.protocolVersion;
+  await rpc(undefined, 'notifications/initialized');
+  console.log('PASS initialize');
+  const listed = await rpc(3, 'tools/list');
+  const expected = ['hosts', 'list', 'status', 'read', 'create', 'say', 'approve', 'wait', 'wrap', 'resume', 'kill', 'approval_status', 'queue', 'events'].map(name => `cockpit_${name}`).sort();
+  if (!Array.isArray(listed.tools) || JSON.stringify(listed.tools.map(tool => tool.name).sort()) !== JSON.stringify(expected) || listed.tools.some(tool => tool.inputSchema?.additionalProperties !== false)) throw new Error('tools/list: unexpected tool set or schemas');
+  console.log('PASS tools/list (14 tools)');
+  const hosts = await rpc(4, 'tools/call', { name: 'cockpit_hosts', arguments: {} });
+  if (!Array.isArray(hosts.content) || !hosts.content.some(item => item.type === 'text' && typeof item.text === 'string' && item.text.length)) throw new Error('cockpit_hosts: missing content');
+  console.log('PASS cockpit_hosts');
+  console.log('RESULT: PASS');
+}
+
+main().catch(error => {
+  // Never print response bodies or headers: either may contain credentials.
+  const safe = error?.message && /^(usage:|URL must|tokenFile must|initialize:|tools\/list:|cockpit_hosts:|initialized notification rejected|(?:ping|initialize|tools\/list|tools\/call):)/.test(error.message);
+  console.error(`FAIL ${safe ? error.message : 'request or token-file operation failed'}`);
+  console.log('RESULT: FAIL');
+  process.exitCode = 1;
+});

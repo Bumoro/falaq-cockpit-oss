@@ -82,7 +82,7 @@ test('cold registry with no sources serves the hardcoded fallbacks (never empty)
   }
   assert.deepEqual(ids(c.claude).slice(0, 4), ['fable', 'opus', 'sonnet', 'haiku']);
   assert.ok(ids(c.claude).includes('claude-opus-5-5'));
-  assert.equal(c.claude.default, 'sonnet');
+  assert.equal(c.claude.default, 'opus');
   assert.deepEqual(ids(c.codex), ['gpt-6-astra']);
   assert.deepEqual(m.effortsFor('codex', 'gpt-6-astra'), ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
   assert.equal(m.effortsFor('codex', 'gpt-6-astra').includes('minimal'), false);
@@ -113,7 +113,7 @@ test('claude: newest cc file wins over ccd; aliases first; [1m] + too-new droppe
   assert.ok(!list.includes('claude-old-1'), 'newest cc by fetchedAt');
   assert.ok(!list.some(id => id.includes('[')), '[1m] ids filtered');
   assert.ok(!list.includes('claude-future-9'), 'min_claude_code_version above installed is skipped');
-  assert.equal(c.claude.default, 'claude-opus-5-5');
+  assert.equal(c.claude.default, 'opus');
   assert.equal(c.claude.source, 'live');
   assert.match(c.claude.models.find(x => x.id === 'opus').label, /Opus 5\.5/);
   assert.deepEqual(m.effortsFor('claude', 'claude-sonnet-5'), ['low', 'medium', 'high']);
@@ -135,18 +135,18 @@ test('claude: falls back to the newest ccd file when no cc file exists (ccd carr
   const c = m.getCatalog();
   assert.ok(ids(c.claude).includes('claude-opus-5-5'));
   assert.ok(!ids(c.claude).includes('claude-opus-5'));
-  assert.equal(c.claude.default, 'claude-opus-5-5');
+  assert.equal(c.claude.default, 'opus');
   assert.ok(!JSON.stringify(c).includes(SECRET_ORG));
 });
 
-test('codex: live `codex debug models` → list-visible, priority-sorted, per-model efforts, config default, no extra fields', async () => {
+test('codex: live `codex debug models` → list-visible, priority-sorted, per-model efforts, Astra default, no extra fields', async () => {
   process.env.CK_CODEX_BIN = nodeBinPrinting('codex', JSON.stringify(CODEX_FIXTURE));
   fs.writeFileSync(process.env.CK_CODEX_CONFIG, 'model = "gpt-5.5"\nmodel_reasoning_effort = "high"\n[profiles.x]\nmodel = "gpt-6-astra"\n');
   const m = fresh();
   const c = await m.refresh();
   assert.equal(c.codex.source, 'live');
   assert.deepEqual(ids(c.codex), ['gpt-6-astra', 'gpt-5.5']);
-  assert.equal(c.codex.default, 'gpt-5.5', 'top-level config.toml model wins, [profiles] ignored');
+  assert.equal(c.codex.default, 'gpt-6-astra', 'a listed Astra wins over the config.toml model');
   assert.deepEqual(m.effortsFor('codex', 'gpt-5.5'), ['low', 'medium', 'high']);
   assert.deepEqual(m.effortsFor('codex', 'gpt-6-astra'), ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
   assert.equal(m.isAllowedModel('codex', 'codex-hidden'), false);
@@ -347,14 +347,83 @@ test('requestRefresh (the ?refresh=1 kick) runs at most once per CK_MODELS_MIN_R
   assert.equal(fs.readFileSync(counter, 'utf8').trim().split('\n').length, 2);
 });
 
-test('claude default: state.model alias is kept; a [1m] suffix is stripped before lookup; else sonnet', () => {
-  const opus = claudeModel('claude-opus-5-5', 'Opus 5.5', 'Opus', 'main', ['low', 'high']);
-  writeClaudeCatalog('a-cc.json', 'cc', 100, [opus], 'opus');
-  assert.equal(fresh().getCatalog().claude.default, 'opus');
-  writeClaudeCatalog('a-cc.json', 'cc', 100, [opus], 'claude-opus-5-5[1m]');
-  assert.equal(fresh().getCatalog().claude.default, 'claude-opus-5-5');
-  writeClaudeCatalog('a-cc.json', 'cc', 100, [opus], 'fable[1m]');
-  assert.equal(fresh().getCatalog().claude.default, 'fable');
-  writeClaudeCatalog('a-cc.json', 'cc', 100, [opus], 'claude-gone-1');
-  assert.equal(fresh().getCatalog().claude.default, 'sonnet');
+test('claude default is the opus alias whatever state.model holds', () => {
+  const models = [claudeModel('claude-opus-5-5', 'Opus 5.5', 'Opus', 'main', ['low', 'high']), claudeModel('claude-sonnet-5', 'Sonnet 5', 'Sonnet', 'main', ['low', 'high'])];
+  for (const state of ['sonnet', 'claude-sonnet-5', 'claude-opus-5-5[1m]', 'fable', undefined]) {
+    writeClaudeCatalog('a-cc.json', 'cc', 100, models, state);
+    assert.equal(fresh().getCatalog().claude.default, 'opus', String(state));
+  }
+});
+
+test('codex default is the highest Astra by numeric version; without one the config model, then priority', () => {
+  const listed = ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-luna'];
+  const parse = (slugs, hidden = []) => fresh()._parseCodexCatalog({ models: [
+    ...slugs.map((slug, i) => ({ slug, visibility: 'list', priority: i + 1, supported_reasoning_levels: [{ effort: 'medium' }] })),
+    ...hidden.map(slug => ({ slug, visibility: 'hide', priority: 0 })),
+  ] }, 'live').default;
+  assert.equal(parse(listed), 'gpt-6.2-astra');
+  fs.writeFileSync(process.env.CK_CODEX_CONFIG, 'model = "gpt-6.3-astra"\n');
+  assert.equal(parse(listed), 'gpt-6.2-astra', 'a config model the CLI does not list is ignored');
+  assert.equal(parse([...listed, 'gpt-6.10-astra']), 'gpt-6.10-astra');
+  assert.equal(parse([...listed, 'gpt-7-astra', 'gpt-6.10-astra']), 'gpt-7-astra');
+  assert.equal(parse(listed, ['gpt-9-astra']), 'gpt-6.2-astra', 'hidden models never win');
+  assert.equal(parse(['gpt-6.3-astra', ...listed]), 'gpt-6.3-astra', 'the config model once the CLI lists it');
+  assert.equal(parse([...listed, 'other-9-astra', 'gpt-x-9-astra']), 'gpt-6.2-astra', 'only gpt-<version>-astra counts');
+  const noAstra = listed.filter(id => !id.endsWith('-astra'));
+  assert.equal(parse(noAstra), 'gpt-6.2-sol');
+  fs.writeFileSync(process.env.CK_CODEX_CONFIG, 'model = "gpt-6-luna"\n[profiles.x]\nmodel = "gpt-6-sol"\n');
+  assert.equal(parse(noAstra), 'gpt-6-luna', 'top-level config.toml model, [profiles] ignored');
+});
+
+const codexRow = (slug, priority, efforts, level) => ({ slug, visibility: 'list', priority, default_reasoning_level: level, supported_reasoning_levels: efforts.map(effort => ({ effort })) });
+function codexEffortsFor(models, config = '') {
+  fs.writeFileSync(process.env.CK_CODEX_MODELS_CACHE, JSON.stringify({ models }));
+  fs.writeFileSync(process.env.CK_CODEX_CONFIG, config);
+  const m = fresh();
+  return id => m.defaultEffort('codex', id);
+}
+
+test('the configured Codex effort applies to every model that lists it; the others keep their own default', () => {
+  const models = [codexRow('gpt-6.2-sol', 1, ['low', 'high', 'ultra'], 'low'), codexRow('gpt-6.3-astra', 2, ['low', 'medium', 'high'], 'high')];
+  const configured = codexEffortsFor(models, 'model = "gpt-6.2-sol"\nmodel_reasoning_effort = "ultra"\n');
+  assert.equal(configured('gpt-6.2-sol'), 'ultra');
+  assert.equal(configured(), 'high', 'Astra does not list ultra');
+  const unset = codexEffortsFor(models);
+  assert.equal(unset('gpt-6.2-sol'), 'low');
+  assert.equal(unset(), 'high');
+});
+
+test('the default Codex effort is always one the model lists, when it lists any', () => {
+  const effort = codexEffortsFor([codexRow('gpt-6.3-astra', 1, ['low', 'high']), codexRow('gpt-6.2-sol', 2, [])], 'model_reasoning_effort = "high"\n');
+  assert.equal(effort(), 'high');
+  assert.equal(effort('gpt-6.2-sol'), 'medium', 'a model without levels borrows none from the default model');
+  assert.equal(codexEffortsFor([codexRow('gpt-6.3-astra', 1, ['low', 'high'])])(), 'low', 'no medium to fall back to');
+});
+
+test('a cached Codex default replaced by the latest Astra takes its efforts, whatever the host config says', () => {
+  const cached = (astra, defaultEffort = 'ultra') => {
+    fs.writeFileSync(process.env.CK_MODELS_CACHE, JSON.stringify({ providers: { codex: {
+      models: [{ id: 'gpt-6.2-sol', efforts: ['low', 'high', 'ultra'], defaultEffort: 'ultra' }, { id: 'gpt-6.3-astra', ...astra }],
+      default: 'gpt-6.2-sol', efforts: ['low', 'high', 'ultra'], defaultEffort, source: 'live',
+    } } }));
+    const m = fresh(), c = m.getCatalog().codex;
+    return [c.default, c.efforts, c.defaultEffort, m.defaultEffort('codex')];
+  };
+  for (const config of ['', 'model_reasoning_effort = "low"\n']) {
+    fs.writeFileSync(process.env.CK_CODEX_CONFIG, config);
+    assert.deepEqual(cached({ efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }), ['gpt-6.3-astra', ['low', 'medium', 'high'], undefined, 'medium']);
+    assert.deepEqual(cached({ efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }, 'high').slice(2), ['high', 'high']);
+    assert.deepEqual(cached({ efforts: ['low', 'high'] }), ['gpt-6.3-astra', ['low', 'high'], undefined, 'low']);
+    assert.deepEqual(cached({}), ['gpt-6.3-astra', [], undefined, 'medium']);
+  }
+});
+
+test('a disk cache written with the old defaults opens on opus and the latest Astra', () => {
+  fs.writeFileSync(process.env.CK_MODELS_CACHE, JSON.stringify({ providers: {
+    claude: { models: [{ id: 'opus' }, { id: 'sonnet' }], default: 'sonnet', source: 'live' },
+    codex: { models: [{ id: 'gpt-6.2-sol' }, { id: 'gpt-6.2-astra' }], default: 'gpt-6.2-sol', source: 'live' },
+  } }));
+  const m = fresh();
+  assert.equal(m.defaultModel('claude'), 'opus');
+  assert.equal(m.defaultModel('codex'), 'gpt-6.2-astra');
 });

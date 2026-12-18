@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Cockpit</title>
+<link rel="stylesheet" href="/ck-theme.css">
+<link rel="stylesheet" href="/files-view.css">
+<link rel="stylesheet" href="/ck-ui.css">
+</head>
+<body data-view="chats">
+<a class="skip" href="#ck-main">Skip to content</a>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.5A4 4 0 1 1 18 8.8l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol>
+</svg>
+<p class="status" id="ck-status" role="status">Connecting…</p>
+<div class="app">
+<nav id="ck-nav" aria-label="Cockpit">
+  <a href="#/chats" data-nav="chats"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chats</span><b class="badge" id="ck-nav-badge"></b></a>
+  <a href="#/more" data-nav="more"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></a>
+  <button type="button" data-href="#/new" data-nav="new"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New chat</span></button>
+  <button type="button" class="push" id="ck-theme-btn" aria-label="Switch between light and dark"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg><span>Theme</span></button>
+</nav>
+<section id="ck-list" aria-label="Chat list" tabindex="-1">
+  <div class="list-head"><h1>Chats</h1></div>
+</section>
+<main id="ck-main" tabindex="-1"></main>
+</div>
+<script src="/md.js"></script>
+<script src="/chat-list.js"></script>
+<script src="/files-view.js"></script>
+<script src="/ck-util.js"></script>
+<script src="/ck-store.js"></script>
+<script src="/ck-router.js"></script>
+<script src="/ck-list.js"></script>
+<script src="/ck-conversation.js"></script>
+<script src="/ck-composer.js"></script>
+<script src="/ck-cards.js"></script>
+<script src="/ck-terminal.js"></script>
+<script src="/ck-newchat.js"></script>
+<script src="/ck-more.js"></script>
+<script src="/ck-app.js"></script>
+<script>
+function ckRoute() {
+  const { view, chat } = CkRouter.current();
+  document.body.dataset.view = view;
+  if (chat) document.body.dataset.open = chat; else delete document.body.dataset.open;
+  for (const link of document.querySelectorAll('#ck-nav [data-nav]')) {
+    if (link.dataset.nav === view) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  if (globalThis.CkStore) CkStore.start({ chat: /^ck-[a-z0-9-]{1,40}$/.test(chat) ? chat : '' });
+  CkRouter.notify();
+}
+const CK_STATUS = { live: '', connecting: 'Connecting…', reconnecting: 'Reconnecting…', polling: 'Reconnecting… updates every few seconds' };
+document.querySelector('.skip').addEventListener('click', event => {
+  event.preventDefault();
+  const main = document.getElementById('ck-main');
+  (main.offsetParent ? main : document.getElementById('ck-list')).focus();
+});
+document.querySelector('#ck-nav [data-href]').addEventListener('click', event => { location.hash = event.currentTarget.dataset.href; });
+window.addEventListener('hashchange', ckRoute);
+if (globalThis.CkStore) CkStore.on('status', status => { document.getElementById('ck-status').textContent = CK_STATUS[status] || ''; });
+if (globalThis.CkApp) CkApp.start();
+ckRoute();
+</script>
+</body>
+</html>

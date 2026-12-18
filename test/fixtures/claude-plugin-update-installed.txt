@@ -1,0 +1,9 @@
+Claude Code v2.1.294
+
+Ready for your next message.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Opus 5.5 │ phase2-meta-connect ██░░░░░░░░ 26%
+  ⏵⏵ auto mode on · 1 shell · ⧉ falaq-ads-pilot-review · ← for agents    ✔ Update installed · /restart to apply

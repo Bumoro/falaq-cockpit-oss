@@ -94,6 +94,16 @@ function cleanEfforts(list) {
   return out;
 }
 
+function latestAstra(ids) {
+  const version = id => (/^gpt-(\d+(?:\.\d+)*)-astra$/.exec(id) || [])[1];
+  return ids.filter(version).sort((a, b) => cmpVersion(version(b), version(a)))[0] || null;
+}
+// Wins over the CLI's own config and a cached entry. The opus alias follows new Opus releases by itself.
+function preferredDefault(provider, ids) {
+  if (provider === 'claude') return 'opus';
+  return provider === 'codex' ? latestAstra(ids) : null;
+}
+
 // Normalise one provider entry to the public shape; used on every source incl. the disk cache.
 function sanitizeEntry(provider, entry) {
   if (!entry || !Array.isArray(entry.models)) return null;
@@ -111,13 +121,17 @@ function sanitizeEntry(provider, entry) {
     models.push(out);
   }
   if (!models.length) return null;
-  const def = typeof entry.default === 'string' && seen.has(entry.default) ? entry.default : models[0].id;
-  const efforts = provider === 'claude' || provider === 'codex' ? cleanEfforts(entry.efforts) : [];
+  const def = [preferredDefault(provider, [...seen]), entry.default].find(id => seen.has(id)) || models[0].id;
+  let efforts = provider === 'claude' || provider === 'codex' ? cleanEfforts(entry.efforts) : [];
+  let defaultEffort = entry.defaultEffort;
+  if (provider === 'codex' && def !== entry.default) {
+    efforts = models.find(m => m.id === def).efforts;
+    if (!efforts.includes(defaultEffort)) defaultEffort = undefined;
+  }
   const source = ['live', 'cache', 'fallback'].includes(entry.source) ? entry.source : 'cache';
   const asOf = Number.isFinite(entry.asOf) ? entry.asOf : null;
   const res = { models, default: def, efforts, source, asOf };
-  if (provider === 'codex' && typeof entry.defaultEffort === 'string' && EFFORT_RE.test(entry.defaultEffort)) res.defaultEffort = entry.defaultEffort;
-  if (provider === 'claude' && typeof entry.defaultEffort === 'string' && EFFORT_RE.test(entry.defaultEffort)) res.defaultEffort = entry.defaultEffort;
+  if ((provider === 'claude' || provider === 'codex') && typeof defaultEffort === 'string' && EFFORT_RE.test(defaultEffort)) res.defaultEffort = defaultEffort;
   return res;
 }
 
@@ -138,7 +152,6 @@ function claudeFromMain(mainEntries, extra, opts) {
   for (const m of extra) models.push({ id: m.id, label: m.label, group: m.group, efforts: m.efforts && m.efforts.length ? m.efforts : [...CLAUDE_EFFORTS] });
   return {
     models,
-    default: opts.default,
     efforts: [...CLAUDE_EFFORTS],
     defaultEffort: opts.defaultEffort || 'medium',
     source: opts.source,
@@ -149,7 +162,7 @@ function claudeFromMain(mainEntries, extra, opts) {
 function fallbackEntry(provider) {
   if (provider === 'claude') {
     const main = CLAUDE_FALLBACK_MODELS.map(m => ({ ...m, group: 'main', efforts: [...CLAUDE_EFFORTS] }));
-    return sanitizeEntry('claude', claudeFromMain(main, main, { default: 'sonnet', source: 'fallback', asOf: null }));
+    return sanitizeEntry('claude', claudeFromMain(main, main, { source: 'fallback', asOf: null }));
   }
   if (provider === 'codex') {
     return sanitizeEntry('codex', {
@@ -199,7 +212,7 @@ function readClaudeCatalog() {
     if ((surface !== 'cc' && surface !== 'ccd') || !cat.config || !Array.isArray(cat.config.models)) continue;
     const fetchedAt = Number.isFinite(j.fetchedAt) ? j.fetchedAt : 0;
     // Only these fields are ever lifted out of the file (never organizationUuid / resolution / etc).
-    const picked = { fetchedAt, models: cat.config.models, stateModel: cat.state && cat.state.model,
+    const picked = { fetchedAt, models: cat.config.models,
       stateEffort: cat.state && cat.state.thinking && cat.state.thinking.effort };
     if (!picks[surface] || fetchedAt > picks[surface].fetchedAt) picks[surface] = picked;
   }
@@ -221,13 +234,9 @@ function readClaudeCatalog() {
   }
   if (!entries.length) return null;
   const main = entries.filter(e => e.group === 'main');
-  const ids = new Set(entries.map(e => e.id));
-  // state.model may be an alias ('opus') or carry a context suffix ('claude-opus-5-5[1m]').
-  const stateModel = typeof chosen.stateModel === 'string' ? chosen.stateModel.replace(/\[1m\]$/i, '') : '';
-  const def = CLAUDE_ALIASES.includes(stateModel) || ids.has(stateModel) ? stateModel : 'sonnet';
   const defaultEffort = typeof chosen.stateEffort === 'string' && EFFORT_RE.test(chosen.stateEffort) ? chosen.stateEffort : 'medium';
   return sanitizeEntry('claude', claudeFromMain(main.length ? main : entries, entries,
-    { default: def, defaultEffort, source: 'live', asOf: chosen.fetchedAt || Date.now() }));
+    { defaultEffort, source: 'live', asOf: chosen.fetchedAt || Date.now() }));
 }
 
 // ---------- codex ----------
@@ -260,11 +269,9 @@ function parseCodexCatalog(json, source) {
     });
   if (!rows.length) return null;
   const cfg = readCodexConfig();
-  const defRow = rows.find(r => r.id === cfg.model) || rows[0];
-  const defaultEffort = cfg.effort && defRow.efforts.includes(cfg.effort) ? cfg.effort : (defRow.defaultEffort || 'medium');
-  return sanitizeEntry('codex', {
-    models: rows, default: defRow.id, efforts: defRow.efforts, defaultEffort, source, asOf: Date.now(),
-  });
+  const wanted = preferredDefault('codex', rows.map(r => r.id)) || cfg.model;
+  const defRow = rows.find(r => r.id === wanted) || rows[0];
+  return sanitizeEntry('codex', { models: rows, default: defRow.id, efforts: defRow.efforts, defaultEffort: cfg.effort, source, asOf: Date.now() });
 }
 
 function readCodexModelsCache() {
@@ -453,7 +460,7 @@ function defaultEffort(provider, id) {
   if (provider !== 'claude' && provider !== 'codex') return 'medium';
   const entry = ensureLoaded()[provider];
   const m = findModel(provider, id == null ? entry.default : id);
-  const efforts = m && m.efforts && m.efforts.length ? m.efforts : entry.efforts;
+  const efforts = m ? m.efforts : entry.efforts;
   const pick = [entry.defaultEffort, m && m.defaultEffort, 'medium'].find(e => e && efforts.includes(e));
   return pick || efforts[0] || 'medium';
 }
@@ -473,7 +480,7 @@ function _setCatalogForTests(obj) {
 
 module.exports = {
   getCatalog, isAllowedModel, effortsFor, defaultModel, defaultEffort, refresh, requestRefresh, start,
-  SAFE_ID_RE, isSafeId, isOllamaId, _setCatalogForTests,
+  CLAUDE_ALIASES, SAFE_ID_RE, isSafeId, isOllamaId, childEnv, _setCatalogForTests,
   // exported for unit tests
   _parseCodexCatalog: parseCodexCatalog, _parseAgy: parseAgy, _readClaudeCatalog: readClaudeCatalog,
 };

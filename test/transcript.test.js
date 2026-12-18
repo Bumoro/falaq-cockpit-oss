@@ -106,7 +106,8 @@ test('filesTouched includes only successful paired mutating tools and normalizes
     ] } },
   ]);
   assert.deepStrictEqual(t.filesTouched(f, { cwd }), [
-    { path: path.join(cwd, 'src/a.js'), lastTs: '2024-01-01T10:00:00Z' },
+    { path: path.join(cwd, 'src/a.js'), lastTs: '2024-01-01T10:00:00Z', kind: 'created', ref: 'ok-write',
+      events: [{ kind: 'created', ref: 'ok-write', ts: '2024-01-01T10:00:00Z' }] },
   ]);
 });
 
@@ -126,8 +127,58 @@ test('filesTouched has no freshness window, dedupes newest-first, and caps at 10
   const f = writeJsonl(dir, 'many-files.jsonl', rows);
   const got = t.filesTouched(f);
   assert.equal(got.length, 100);
-  assert.deepStrictEqual(got[0], { path: path.join(dir, 'file-104'), lastTs: '2001-01-02T00:00:00Z' });
+  assert.deepStrictEqual(got[0], { path: path.join(dir, 'file-104'), lastTs: '2001-01-02T00:00:00Z', kind: 'edited', ref: 'again', events: [
+    { kind: 'edited', ref: 'again', ts: '2001-01-02T00:00:00Z' }, { kind: 'edited', ref: 'w104', ts: '2001-01-01T00:44:00Z' },
+  ] });
   assert.equal(new Set(got.map(x => x.path)).size, 100);
   assert.ok(got.some(x => x.path.endsWith('file-5')), 'keeps the newest 100 unique files');
   assert.ok(!got.some(x => x.path.endsWith('file-0')), 'drops oldest files over the cap');
+});
+
+test('filesMentioned extracts absolute, ~/ and markdown-link paths from replies, newest first', () => {
+  const { t, dir } = fresh();
+  const cwd = path.join(dir, 'work');
+  const f = writeJsonl(dir, 'mentions.jsonl', [
+    { type: 'assistant', uuid: 'u1', timestamp: '2024-01-01T10:00:00Z', message: { content: [
+      { type: 'text', text: 'Saved `~/Falaq/Audits/x/REPORT.pdf` and [the page](x/index.html). See https://example.com/a and `npm test`.' },
+    ] } },
+    { type: 'user', uuid: 'u2', timestamp: '2024-01-01T10:01:00Z', message: { content: 'look at /tmp/user-said.md' } },
+    { type: 'assistant', uuid: 'u3', isSidechain: true, timestamp: '2024-01-01T10:02:00Z', message: { content: [{ type: 'text', text: '/tmp/sidechain.md' }] } },
+    { type: 'assistant', uuid: 'u4', timestamp: '2024-01-01T10:03:00Z', message: { content: [{ type: 'text', text: 'Wrote /tmp/out.md:12, and [notes](<~/Documents/Obsidian Vault/n.md>).' }] } },
+  ]);
+  const got = t.filesMentioned(f, { cwd });
+  assert.deepStrictEqual(got.map(x => x.path), [
+    path.join(os.homedir(), 'Documents/Obsidian Vault/n.md'), '/tmp/out.md',
+    path.join(cwd, 'x/index.html'), path.join(os.homedir(), 'Falaq/Audits/x/REPORT.pdf'),
+  ]);
+  assert.deepStrictEqual(got[1], { path: '/tmp/out.md', lastTs: '2024-01-01T10:03:00Z', kind: 'mentioned', ref: 'u4', events: [{ kind: 'mentioned', ref: 'u4', ts: '2024-01-01T10:03:00Z' }] });
+});
+
+test('parseTranscript carries tool and message ids on the UI view only', () => {
+  const { t, dir } = fresh();
+  const f = writeJsonl(dir, 'ids.jsonl', [
+    { type: 'assistant', uuid: 'msg-1', message: { content: [{ type: 'text', text: 'hi' }, { type: 'tool_use', id: 'tool-1', name: 'Write', input: { file_path: '/tmp/a' } }] } },
+  ]);
+  const ui = t.parseTranscript(f);
+  assert.equal(ui[0].blocks[0].id, 'msg-1');
+  assert.equal(ui[0].blocks[1].id, 'tool-1');
+  const projected = t.parseTranscript(f, { transformText: x => x });
+  assert.ok(projected[0].blocks.every(b => !('id' in b)));
+});
+
+test('mentions decode markdown link destinations and skip relative paths when no cwd is known', () => {
+  const { t, dir } = fresh();
+  const cwd = path.join(dir, 'work');
+  const rows = [{ type: 'assistant', uuid: 'u1', timestamp: '2024-01-01T10:00:00Z', message: { content: [
+    { type: 'text', text: 'See [Report](audit%20report.pdf), [bad](50%zz.md) and [abs](/tmp/a%20b.md).' },
+  ] } }];
+  const f = writeJsonl(dir, 'decode.jsonl', rows);
+  assert.deepStrictEqual(t.filesMentioned(f, { cwd }).map(x => x.path).sort(),
+    ['/tmp/a b.md', path.join(cwd, '50%zz.md'), path.join(cwd, 'audit report.pdf')].sort());
+  const g = writeJsonl(dir, 'nocwd.jsonl', [...rows,
+    { type: 'assistant', timestamp: '2024-01-01T10:01:00Z', message: { content: [{ type: 'tool_use', id: 'w', name: 'Write', input: { file_path: 'rel/x.md' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'w' }] } },
+  ]);
+  assert.deepStrictEqual(t.filesMentioned(g, { cwd: '' }).map(x => x.path), ['/tmp/a b.md']);
+  assert.deepStrictEqual(t.filesTouched(g, { cwd: '' }), [], 'a relative write has no base without a cwd');
 });

@@ -1,6 +1,6 @@
 # SYSTEM.md — the Falaq working system, for your agent to install
 
-**Audience:** the teammate's AI agent, after finishing `INSTALL.md`. This sets up *how we work*: global instructions, session logs, memory, and the gate habit. It is the working system we run at Falaq, genericized for any team.
+**Audience:** the teammate's AI agent, after finishing `INSTALL.md`. This sets up *how we work*: global instructions, session logs, memory, and the gate habit. It is a genericized version of Omar's own setup (`src/CLAUDE.md.reference` is his verbatim copy, kept for reference — do **not** copy it as-is; it contains Omar-specific IDs and paths).
 
 ## 1. Install the global instructions template
 
@@ -59,9 +59,17 @@ Claude Code keeps per-project auto-memory under `~/.claude/projects/<project>/me
 
 Create the folder now: `mkdir -p <SESSIONS_DIR>/$(date +%Y-%m)`. Every session ends with a log (see template above). The log is the contract between sessions: next session starts by reading it. This is not optional ceremony — the cockpit's "Wrap & Save" button injects exactly this protocol into controlled chats.
 
-## 4. Team-specific pieces
+## 4. Omar-only pieces (do NOT set these up unless told)
 
-Anything bound to a specific team's accounts (task dashboards, private agent repos, notebook IDs) is intentionally absent here — substitute your own where the template says <PLACEHOLDER>. See also [SHARED-MEMORY.md](SHARED-MEMORY.md) for the full memory architecture.
+These appear in `CLAUDE.md.reference` but are bound to Omar's accounts/machine — ask Omar if the teammate should get access, otherwise skip:
+
+| Piece | What it is | Teammate action |
+|---|---|---|
+| NotebookLM session/kb notebooks | Omar's Google-account NotebookLM instances (IDs in the reference) | Skip, or create your own notebooks and substitute your IDs |
+| Falaq OS MCP (Client-OS dashboard) | The agency dashboard — tasks, gates, clients | If you have a dashboard account, connect the MCP and use it as GATE_TARGET |
+| Agent team (`Bumoro/falaq-agents`) | 21 role agents + routing | Ask Omar for repo access if relevant to your role |
+| `rtk` token proxy, `gmailx`, `agy`, Codex CLI | Omar-local tooling | Optional; the system works without them |
+| Obsidian vault paths | Omar's vault layout | Use your own <SESSIONS_DIR> |
 
 ## 5. Done
 

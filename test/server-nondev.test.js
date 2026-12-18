@@ -1,9 +1,11 @@
+const { stopServer } = require('./_server-helper');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { spawn } = require('child_process');
+const { waitForServer } = require('./_server-helper.js');
 
 const DIR = path.join(__dirname, '..');
 const PORT = 3904;
@@ -19,7 +21,7 @@ test('POST /api/chats passes through and records the nondev profile without pers
   fs.copyFileSync(path.join(DIR, 'nondev-profile.json'), path.join(state, 'nondev-profile.json'));
   fs.writeFileSync(stub, `#!/bin/bash
 echo "$@" >> "${log}"
-if [ "$1" = "capture-pane" ]; then echo "❯ ? for shortcuts"; fi
+if [ "$1" = "capture-pane" ]; then echo "────────\n❯ \n────────\n? for shortcuts"; fi
 exit 0
 `);
   fs.chmodSync(stub, 0o755);
@@ -38,7 +40,7 @@ exit 0
   });
 
   try {
-    await new Promise(r => setTimeout(r, 700));
+    await waitForServer(BASE, srv);
     const token = await (await fetch(`${BASE}/api/token`)).text();
     const headers = { 'x-cockpit-token': token, 'Content-Type': 'application/json' };
     const response = await fetch(`${BASE}/api/chats`, {
@@ -59,7 +61,7 @@ exit 0
     assert.deepEqual(defaults, { provider: 'claude', model: 'sonnet', effort: 'medium', ultracode: false });
     assert.ok(!Object.hasOwn(defaults, 'profile'), 'profile is per-call, not a new-chat default');
   } finally {
-    srv.kill();
+    await stopServer(srv);
     fs.rmSync(ndroot, { recursive: true, force: true });
   }
 });
