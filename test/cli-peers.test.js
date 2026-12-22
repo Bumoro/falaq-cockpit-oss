@@ -42,10 +42,10 @@ test('CLI peer routing, queue controls, fleet, and direct precedence', async t =
   assert.equal(r.code, 7, r.stderr); assert.equal(r.stdout, 'queued q1 on laptop (offline)\n');
   assert.equal(calls.at(-1).route, '/api/peers/laptop/chats/ck-h-foo/input');
   assert.equal(calls.at(-1).token, 'test-ui');
-  r = await run(['new', '--cwd', 'laptop:client-os']); assert.equal(r.code, 7, r.stderr); assert.equal(calls.at(-1).body.cwd, 'client-os');
-  r = await run(['new', '--cwd', 'client-os']); assert.equal(r.code, 2); assert.match(r.stderr, /workspace aliases are resolved only on peers/);
-  fs.mkdirSync(path.join(dir, 'client-os'));
-  r = await run(['new', '--cwd', 'client-os']); assert.equal(r.code, 0, r.stderr); assert.equal(calls.at(-1).route, '/api/chats');
+  r = await run(['new', '--cwd', 'laptop:example-app']); assert.equal(r.code, 7, r.stderr); assert.equal(calls.at(-1).body.cwd, 'example-app');
+  r = await run(['new', '--cwd', 'example-app']); assert.equal(r.code, 2); assert.match(r.stderr, /workspace aliases are resolved only on peers/);
+  fs.mkdirSync(path.join(dir, 'example-app'));
+  r = await run(['new', '--cwd', 'example-app']); assert.equal(r.code, 0, r.stderr); assert.equal(calls.at(-1).route, '/api/chats');
   pendingApproval = true;
   r = await run(['new', '--host', 'laptop', '--profile', 'dev']);
   assert.equal(r.code, 0, r.stderr); assert.equal(r.stdout, 'pending approval approval-1 on laptop\n');

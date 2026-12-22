@@ -47,7 +47,7 @@ for (const [prompt,reason] of [['x'.repeat(4097),/4096 bytes/],['one\ntwo',/mult
 test('online oversized dev prompt refuses before reserving or forwarding',async t=>{
   const f=fixture(t); await assert.rejects(f.call('create',{workspace:'remote',profile:'dev',prompt:'x'.repeat(4097)}),/dev.*4096 bytes/); assert.equal(f.calls.length,0); assert.equal(f.ledger.pendingCreates(),0);
 });
-for (const suffix of ['../chats/ck-omar/mcp?view=read&hide=0&owned=1','%2e%2e/chats/ck-omar','..\\chats\\ck-omar','%2Fchats','ABCDEFAB-1234-1234-1234-123456789abc']) test(`approval route injection is refused before transport: ${suffix}`,async t=>{
+for (const suffix of ['../chats/ck-alex/mcp?view=read&hide=0&owned=1','%2e%2e/chats/ck-alex','..\\chats\\ck-alex','%2Fchats','ABCDEFAB-1234-1234-1234-123456789abc']) test(`approval route injection is refused before transport: ${suffix}`,async t=>{
   const f=fixture(t); await assert.rejects(f.call('approval_status',{approvalId:'laptop:'+suffix}),/invalid approvalId/); assert.equal(f.calls.length,0);
 });
 test('valid approval id works and MCP schema rejects path injection',async t=>{
@@ -55,7 +55,7 @@ test('valid approval id works and MCP schema rejects path injection',async t=>{
   assert.equal((await f.call('approval_status',{approvalId:pending.approvalId})).status,'pending');
   const tools=createTools({policy:f.policy,adapters:{},hermesActions:f.api,ledger:f.ledger,gateway:f.gateway});
   assert.equal(tools.validate('cockpit_approval_status',{approvalId:pending.approvalId}),true);
-  assert.equal(tools.validate('cockpit_approval_status',{approvalId:'laptop:../chats/ck-omar/mcp?hide=0'}),false);
+  assert.equal(tools.validate('cockpit_approval_status',{approvalId:'laptop:../chats/ck-alex/mcp?hide=0'}),false);
 });
 test('direct action chat paths reject malformed IDs before transport',async t=>{
   const f=fixture(t); for (const chat of ['laptop:ck-x/../ck-y','laptop:ck-x%2fy','laptop:ck-x\\y']) await assert.rejects(f.call('say',{chat,text:'hello'}),/invalid chat/); assert.equal(f.calls.length,0);
@@ -197,7 +197,7 @@ for (const outcome of ['sent', 'promptUndelivered', 'closed', 'dead']) test(`rea
   const created = await f.call(prompt);
   assert.equal(created.firstPrompt, 'pending');
   assert.deepEqual(f.ledger.promptHashes('test', 'laptop', f.remote.name), [], 'create response cannot claim Hermes provenance');
-  assert.match((await project()).turns, /Omar's prompt/);
+  assert.match((await project()).turns, /the operator's prompt/);
   assert.doesNotMatch((await project()).turns, /private task/);
   f.remote.pendingPrompt = false;
   if (outcome === 'sent') f.remote.firstPromptSentAt = f.ledger.now();

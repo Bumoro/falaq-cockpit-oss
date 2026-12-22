@@ -26,6 +26,9 @@ const LIST_ROW = /^\s*(?:❯\s*)?([◯⏺])\s+([\w:.-]{1,60})(?:\s{2,}.*)?\s*$/;
 // Claude 2.1.346 writes "accept edits on" without "mode" (captured; "bypass permissions on" is inferred).
 const MODE_LABEL = '(?:(?:⏸|⏵⏵|▸▸)\\s*)?(?:(?:manual|auto|plan) mode|(?:accept edits|bypass permissions)(?: mode)?) on';
 const MODE_ROW = new RegExp('^\\s*(?:·\\s*)?(?:\\? for shortcuts|← (?:for agents|1 agent|(?:[2-9]|[1-9]\\d) agents)|' + MODE_LABEL + ')(?:\\s|$)');
+// What stands above the agents list: the mode row, which loses "↓ to manage" while the box holds text, or the
+// hint a large paste puts in its place for a few seconds.
+const LIST_HINT = new RegExp('· ↓ to manage\\s*$|^\\s*(?:paste again to expand|' + MODE_LABEL + '(?: \\(shift\\+tab to cycle\\))?(?: · .*)?)\\s*$');
 // Right-aligned notices Claude adds to the mode row.
 function withoutNotices(raw) {
   return raw.replace(/\s+ctrl\+g to edit in Vim\s*$/, '').replace(/\s+tmux focus-events off · add 'set -g focus-events on' to ~\/\.tmux\.conf and reattach for focus tracking\s*$/, '').replace(/\s+✔ Update installed · (?:Restart to update|\/restart to apply)\s*$/, '').replace(/\s+✗ Auto-update failed · Try claude doctor\s*$/, '').replace(/\s+◯ IDE disconnected\s*$/, '')
@@ -37,7 +40,7 @@ function agentsBlock(visible) {
   const agents = visible.slice(start + 1).filter(row => row.trim());
   if (agents.length && MORE_ROW.test(agents.at(-1))) agents.pop();
   const hint = visible.slice(0, Math.max(0, start)).findLast(row => row.trim()) || '';
-  return start >= 0 && hint.length <= 512 && /· ↓ to manage\s*$/.test(withoutNotices(hint)) && agents.length > 0 && agents.length <= MAX_AGENT_ROWS && agents.every(row => row.length <= 512 && AGENT_ROW.test(row)) ? start : -1;
+  return start >= 0 && hint.length <= 512 && LIST_HINT.test(withoutNotices(hint)) && agents.length > 0 && agents.length <= MAX_AGENT_ROWS && agents.every(row => row.length <= 512 && AGENT_ROW.test(row)) ? start : -1;
 }
 // Claude lists its agents below the input box for as long as they exist, whichever one is selected or viewed. A
 // screen without the input box tells nothing: null. A redraw can miss the list while the line above the box shows.

@@ -8,7 +8,7 @@ http.createServer((req, res) => {
   req.on('end', () => {
     const tick = Math.floor((Date.now() - started) / 20000), url = req.url.split('?')[0];
     const reply = url === '/api/whoami' ? { scope: 'peer', id: 'stub-peer', label: 'mini' }
-      : url === '/api/sessions' ? [{ sessionId: 'mini-1', chatName: 'ck-mini-report', provider: 'claude', state: tick % 2 ? 'running' : 'idle', client: 'Client-OS', purposeTitle: 'Mini report run', lastActivityAt: started + tick * 20000, lastPrompt: 'Run the mini report' }]
+      : url === '/api/sessions' ? [{ sessionId: 'mini-1', chatName: 'ck-mini-report', provider: 'claude', state: tick % 2 ? 'running' : 'idle', client: 'Example-App', purposeTitle: 'Mini report run', lastActivityAt: started + tick * 20000, lastPrompt: 'Run the mini report' }]
       : url === '/api/chats' ? [{ name: 'ck-mini-report', title: 'Mini report', alive: true, createdAt: started, createdBy: { scope: 'ui' } }]
       : url.endsWith('/screen') ? 'Mini screen ' + tick
       : url.endsWith('/messages') ? [{ role: 'you', blocks: [{ type: 'text', text: 'Run the mini report' }] }, { role: 'claude', blocks: [{ type: 'text', text: 'Mini reply #' + tick }] }]

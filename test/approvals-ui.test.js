@@ -132,7 +132,7 @@ for (const page of ['live.html', 'chat.html', 'mobile.html']) {
     pending.promptId = 'bound-prompt';
     if (page !== 'live.html') {
       // A bound permission without a visible target never offers Yes.
-      // Option buttons only: /chat's screen keypad (Omar's change) also has a "1" key.
+      // Option buttons only: /chat's screen keypad (the operator's change) also has a "1" key.
       assert.doesNotMatch(render(), /data-action="answer-card"[^>]*data-key="1"/);
       assert.match(render(), /data-action="answer-card"[^>]*data-key="2"/);
       assert.match(render(), /can’t show what this approves/);

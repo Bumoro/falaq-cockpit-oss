@@ -61,7 +61,7 @@ function createTelegramService({ config, stateDir, approvals, getChatPending, de
           : await approveChat(ref.chat, { choice: ref.optionKey, promptId: ref.promptId }, actor) : await remote(ref, 'POST');
         if (result?.status >= 400) throw new Error('approval_failed');
         ok = true; return result;
-      } finally { await audit?.({ scope: 'telegram', actorId: 'omar', basis: auditBasis, method: 'POST',
+      } finally { await audit?.({ scope: 'telegram', actorId: 'operator', basis: auditBasis, method: 'POST',
         path: ref.kind === 'approval' ? `/api/approvals/${ref.approvalId}/${ref.decision}` : `/api/chats/${ref.chat}/approve`,
         ...(ref.chat ? { chat: ref.chat } : {}), status: ok ? 200 : 400 }); }
     },

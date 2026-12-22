@@ -77,7 +77,7 @@ Edit `~/.claude/agent-dashboard/config.json` → `clientMap`: map repo **directo
 
 Optional extras (all off/absent by default — skip freely):
 - **Usage gauges** (5h/weekly token cost on `/live`): `npm i -g ccusage`.
-- **Watchers** (CI/deploy/email tiles): Omar-specific tooling (`gh`, `gmailx`, Slack webhook). They ship **disabled** (`watchers/watcher-config.json` → `"enabled": false`). Only enable after configuring your own repos/accounts there.
+- **Watchers** (CI/deploy/email tiles): operator-specific tooling (`gh`, `gmailx`, Slack webhook). They ship **disabled** (`watchers/watcher-config.json` → `"enabled": false`). Only enable after configuring your own repos/accounts there.
 - **Desktop launcher:** macOS-only AppleScript app; optional and finicky (see gotchas in `docs/plans/`). The server autostarts via the SessionStart hook anyway.
 
 ## 5. The team working system

@@ -54,7 +54,7 @@ for (const page of ['chat', 'mobile']) {
     assert.match(rendered, /data-menu-hash="0123456789abcdef"/);
     assert.match(rendered, /Accept once/);
     assert.doesNotMatch(rendered, /Auto-accept edits/);
-    // Omar 2026-12-04: the link opens the detail view's screen + keypad instead of /chat.
+    // The operator, 2026-12-04: the link opens the detail view's screen + keypad instead of /chat.
     if (page === 'mobile') assert.match(rendered, /data-action="open-detail" data-free-text="1" data-chat="ck-test">Answer on the screen ›/);
     const pkey = h.ctx.pendingKey('ck-test', p);
     const button = { dataset: { chat: 'ck-test', key: '1', menuHash: p.menuHash, promptId: '', pkey: page === 'chat' ? encodeURIComponent(pkey) : pkey }, closest: () => ({ querySelectorAll: () => [button] }) };
@@ -103,7 +103,7 @@ test('chat: screen-bound buttons offer screen controls as an alternative; unpars
       assert.doesNotMatch(rendered, /Or use Show screen/);
     }
     assert.match(rendered, /data-action="show-screen"/);
-    // Omar 2026-12-04: the /chat keypad answers on the screen (arrows, Enter, Esc, numbers) plus typed text.
+    // The operator, 2026-12-04: the /chat keypad answers on the screen (arrows, Enter, Esc, numbers) plus typed text.
     for (const key of ['Up', 'Down', 'Escape', 'Enter']) assert.ok(rendered.includes(`data-action="menu-nav" data-chat="ck-test" data-t="key" data-key="${key}"`), key);
     assert.match(rendered, /<form class="menu-type" data-chat="ck-test" hidden>/, 'the keys stay hidden until Show screen');
   }

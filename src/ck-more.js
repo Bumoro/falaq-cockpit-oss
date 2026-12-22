@@ -61,7 +61,7 @@ globalThis.CkMore = (() => {
   }
   function chatsHtml({ resumable = [] }) {
     const a = data.autowrap || {};
-    return rows([lr('Wrap up long chats by themselves', `Saves a summary when a chat's memory is ${Math.round((a.thresholdPct || 0) * 100)}% full`, toggle('autowrap', a.enabled, 'Wrap up long chats')),
+    return rows([lr('Wrap up long chats by themselves', `Saves a summary when a chat's context is ${Math.round((a.thresholdPct || 0) * 100)}% full`, toggle('autowrap', a.enabled, 'Wrap up long chats')),
       lr('Then start a fresh chat', 'Continues from the saved summary', toggle('autorestart', a.autoRestart, 'Restart after wrap up')),
       lr('Resume stopped chats', resumable.length ? `${resumable.length} can continue where they left off` : 'No stopped chats to resume', resumable.length ? button(`data-more="resume-all" data-chats="${esc(resumable.join(','))}"`, 'Resume all') : '')]);
   }
@@ -126,9 +126,13 @@ globalThis.CkMore = (() => {
   async function run(el) {
     const what = el.dataset.more, post = (url, body, extra) => Ck.call(url, { method: 'POST', body: body ?? {}, ...extra });
     let r = null;
-    if (what === 'theme') pref('ck-theme', el.dataset.themeSet);
-    else if (what === 'dev') pref('ck-dev', dev() ? '' : '1');
-    else if (what === 'autowrap' || what === 'autorestart') r = await post('/api/autowrap', { [what === 'autowrap' ? 'enabled' : 'autoRestart']: el.getAttribute('aria-checked') !== 'true' });
+    // A display choice repaints at once; waiting for every More read (usage runs ccusage) made the switch look dead.
+    if (what === 'theme' || what === 'dev') {
+      if (what === 'theme') pref('ck-theme', el.dataset.themeSet); else pref('ck-dev', dev() ? '' : '1');
+      applyPrefs();
+      return 'prefs';
+    }
+    if (what === 'autowrap' || what === 'autorestart') r = await post('/api/autowrap', { [what === 'autowrap' ? 'enabled' : 'autoRestart']: el.getAttribute('aria-checked') !== 'true' });
     else if (what === 'task') {
       if (!Ck.ask(el.dataset.status === 'completed' ? 'Mark this task done?' : 'Abandon this task?')) return;
       r = await post('/api/tasks/actions', { taskKeys: [el.dataset.key], status: el.dataset.status }, { deadline: true });

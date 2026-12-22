@@ -693,8 +693,8 @@ test('malformed legacy data is minimized defensively without silently losing its
 
 test('read privacy hides legacy approval prompts and nested digests after false-to-true reload', t => {
   let hide = false;
-  const f = fixture(t, {hideOmarPrompts:()=>hide});
-  const entry = {type:'approval.pending',data:{id:'legacy',prompt:'Omar secret dev prompt'}};
+  const f = fixture(t, {hideOperatorPrompts:()=>hide});
+  const entry = {type:'approval.pending',data:{id:'legacy',prompt:'Alex secret dev prompt'}};
   fs.writeFileSync(f.events.file, [
     {v:1,seq:1,host:'mini',...entry},
     {v:1,seq:2,host:'mini',type:'digest',data:{events:[entry],overflowEvents:[entry]}},

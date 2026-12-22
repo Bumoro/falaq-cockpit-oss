@@ -400,12 +400,82 @@ function mentionedPaths(text, cwd) {
   return out;
 }
 
-// One bounded parse feeds both lists. Each holds one entry per file, newest first, no age cutoff;
-// `events` lists every successful write/edit (or mention), newest first.
+// Candidates only, like mentions: the caller keeps those that exist inside the roots and changed during the chat.
+const COMMAND_TOKEN_CAP = 20;
+// Shell words with quotes and backslash escapes resolved, so `"/x/My Movies/a.mp4"` stays one path.
+function shellWords(command) {
+  const words = [], text = String(command || '').slice(0, 20000);
+  let word = null, quote = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote) {
+      if (c === quote) quote = '';
+      else if (c === '\\' && quote === '"' && /["\\$`]/.test(text[i + 1] || '')) word += text[++i];
+      else word += c;
+    } else if (c === "'" || c === '"') { quote = c; word = word || ''; }
+    else if (c === '\\' && i + 1 < text.length) word = (word || '') + text[++i];
+    else if (/[\s;|&<>()]/.test(c)) { if (word !== null) words.push(word); word = null; }
+    else word = (word || '') + c;
+  }
+  if (word !== null) words.push(word);
+  return words;
+}
+function commandPaths(command, cwd) {
+  const out = [];
+  for (let word of shellWords(command).slice(0, 400)) {
+    // `--out=x.pdf` and `OUT=/x/y.pdf` name their value; a bare flag names nothing.
+    if (word.startsWith('-') || /^\w+=/.test(word)) word = word.includes('=') ? word.slice(word.indexOf('=') + 1) : '';
+    if (!word || word.length > 1024 || word.includes('\n')) continue;
+    if (word.startsWith('~/')) out.push(path.join(os.homedir(), word.slice(2)));
+    else if (path.isAbsolute(word)) out.push(path.normalize(word));
+    else if (cwd && /^[\w.@+-][\w.@+/ -]*\.[A-Za-z0-9]{1,5}$/.test(word)) out.push(path.resolve(cwd, word));
+    if (out.length >= COMMAND_TOKEN_CAP * 2) break;
+  }
+  return out;
+}
+
+function inputPaths(input) {
+  const out = [], stack = [[input, 0]];
+  while (stack.length && out.length < COMMAND_TOKEN_CAP) {
+    const [value, depth] = stack.pop();
+    if (typeof value === 'string') {
+      if (value.length < 1024 && /^(~\/|\/)[^\n]+$/.test(value)) out.push(path.normalize(value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : value));
+    } else if (value && typeof value === 'object' && depth < 4) {
+      for (const child of Object.values(value).slice(0, 100)) stack.push([child, depth + 1]);
+    }
+  }
+  return out;
+}
+
+const resultText = content => typeof content === 'string' ? content
+  : Array.isArray(content) ? content.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text).join('\n') : '';
+
+// Only an artifact tool that publishes returns the artifact's own page; a list or read result names other artifacts.
+const ARTIFACT_PUBLISH = /artifact.*__(publish_\w+|edit_version|create_from_type)$/;
+function artifactLinks(text) {
+  let title = '', field = '';
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.title === 'string') title = parsed.title;
+    if (parsed && typeof parsed.url === 'string') field = parsed.url;
+  } catch (_) {}
+  const links = [];
+  // The result's own `url` names the artifact; the text is scanned only when it has none.
+  for (const raw of field ? [field] : [...String(text).matchAll(/https:\/\/[^\s"'<>\\)\]}]+/g)].map(m => m[0])) {
+    let url;
+    try { url = new URL(raw.replace(/[.,;:]+$/, '')); } catch (_) { continue; }
+    if (url.protocol !== 'https:' || url.host !== 'claude.ai' || url.username || url.password) continue;
+    if (!links.some(l => l.url === url.href)) links.push({ url: url.href, title });
+    if (links.length >= 5) break;
+  }
+  return links;
+}
+
+// `startTs` is the oldest event in the parsed window: a command's file counts only if it changed since then.
 const FILE_SOURCE_CAP = 100;
 function chatFileScan(file, opts) {
   opts = opts || {};
-  const empty = { touched: [], mentioned: [] };
+  const empty = { touched: [], mentioned: [], commands: [], links: [], startTs: '' };
   const real = resolveInJail(file);
   if (!real) return empty;
   const readCap = Number(opts.readCap || 4 * 1024 * 1024);
@@ -425,25 +495,48 @@ function chatFileScan(file, opts) {
       }
     }
     const mutating = new Set(['edit', 'write', 'multiedit', 'notebookedit']);
-    const touched = new Map(), mentioned = new Map();
-    const record = (map, file, kind, ref, ts) => {
+    const touched = new Map(), mentioned = new Map(), commands = new Map(), links = new Map(), tools = new Map();
+    let startTs = '';
+    const record = (map, file, kind, ref, ts, extra) => {
       const prior = map.get(file);
+      if (prior && prior.events.some(e => e.ref === ref && e.kind === kind)) return;
       const list = [{ kind, ref, ts }, ...(prior ? prior.events : [])].slice(0, 50);
       map.delete(file);
-      map.set(file, { path: file, lastTs: ts, kind: list.some(e => e.kind === 'created') ? 'created' : kind === 'mentioned' ? 'mentioned' : 'edited', ref, events: list });
+      const title = (extra && extra.title) || (prior && prior.title);
+      map.set(file, { ...(title ? { title } : {}), path: file, lastTs: ts, kind: list.some(e => e.kind === 'created') ? 'created' : kind, ref, events: list });
     };
     for (const event of events) {
       if (event.isSidechain === true || event.isMeta === true) continue;
       const content = event.message.content, ts = event.timestamp || '';
+      if (Date.parse(ts) && (!startTs || Date.parse(ts) < Date.parse(startTs))) startTs = ts;
       if (event.type === 'assistant') {
         const texts = typeof content === 'string' ? [content] : content.filter(b => b && b.type === 'text' && typeof b.text === 'string').map(b => b.text);
         for (const text of texts) for (const value of mentionedPaths(text, cwd)) record(mentioned, value, 'mentioned', String(event.uuid || ''), ts);
       }
       if (!Array.isArray(content)) continue;
       for (const block of content) {
+        if (block && block.type === 'tool_result' && !block.is_error) {
+          const tool = tools.get(block.tool_use_id) || '', text = resultText(block.content), ref = String(block.tool_use_id);
+          if (tool !== 'bash' && !tool.startsWith('mcp__')) continue;
+          for (const value of mentionedPaths(text, '').slice(0, COMMAND_TOKEN_CAP)) record(commands, value, 'command', ref, ts);
+          if (ARTIFACT_PUBLISH.test(tool)) for (const link of artifactLinks(text)) record(links, link.url, 'artifact', ref, ts, { title: link.title });
+          continue;
+        }
         const tool = block && String(block.name || '').toLowerCase();
-        if (!block || block.type !== 'tool_use' || !success.has(block.id) || !mutating.has(tool)) continue;
-        const input = block.input || {}, value = input.file_path || input.notebook_path || input.path;
+        if (!block || block.type !== 'tool_use') continue;
+        tools.set(block.id, tool);
+        if (!success.has(block.id)) continue;
+        const input = block.input || {};
+        if (tool === 'bash') {
+          for (const value of commandPaths(input.command, cwd)) record(commands, value, 'command', String(block.id), ts);
+          continue;
+        }
+        if (tool.startsWith('mcp__')) {
+          for (const value of inputPaths(input)) record(commands, value, 'command', String(block.id), ts);
+          continue;
+        }
+        if (!mutating.has(tool)) continue;
+        const value = input.file_path || input.notebook_path || input.path;
         if (typeof value !== 'string' || !value.trim()) continue;
         if (!path.isAbsolute(value) && !cwd) continue;
         const normalized = path.normalize(path.isAbsolute(value) ? value : path.resolve(cwd, value));
@@ -451,7 +544,7 @@ function chatFileScan(file, opts) {
       }
     }
     const newestFirst = map => [...map.values()].reverse();
-    return { touched: newestFirst(touched), mentioned: newestFirst(mentioned) };
+    return { touched: newestFirst(touched), mentioned: newestFirst(mentioned), commands: newestFirst(commands), links: newestFirst(links), startTs };
   });
 }
 const filesTouched = (file, opts) => chatFileScan(file, opts).touched.slice(0, FILE_SOURCE_CAP);
@@ -487,7 +580,7 @@ function completedActions(file, opts) {
 }
 
 module.exports = {
-  readTranscript, parseTranscript, readMcpTranscript, recentTouchedFiles, filesTouched, filesMentioned, chatFileScan, completedActions, isAllowed,
+  readTranscript, parseTranscript, readMcpTranscript, recentTouchedFiles, filesTouched, filesMentioned, chatFileScan, commandPaths, artifactLinks, completedActions, isAllowed,
   // Shared low-level primitives for other transcript-derived summaries. Additive exports keep the
   // existing public API intact; callers supply distinct memo kinds so their cached values cannot mix.
   readBounded, memoized,

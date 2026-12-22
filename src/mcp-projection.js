@@ -28,7 +28,7 @@ function proseTurn(turn, maxChars = INPUT_CAP, mine = false) {
 }
 const ownsChat = (row, actorId) => row.chat.name.startsWith('ck-h-') && typeof actorId === 'string' && !!actorId
   && row.chat.createdBy?.scope === 'hermes' && row.chat.createdBy.id === actorId;
-const promptPlaceholder = text => `[Omar's prompt, ${text.length} chars]`;
+const promptPlaceholder = text => `[the operator's prompt, ${text.length} chars]`;
 function dialogAgrees(tool, dialog) {
   if (!tool || typeof dialog !== 'string') return false;
   const norm = s => s.replace(/\s+/g, ' ').trim();
@@ -129,7 +129,7 @@ function createProjection({ getPolicy, adapters, localHost = 'mini', ledger, sen
     const text = textOf(turn);
     return hashes.includes(promptHash(text)) || hashes.includes(promptHash(text, { transcript: true }));
   };
-  const visible = (row, actorId, turn) => getPolicy().privacy?.hideOmarPrompts === false || isSent(row, actorId, turn);
+  const visible = (row, actorId, turn) => getPolicy().privacy?.hideOperatorPrompts === false || isSent(row, actorId, turn);
 
   // Rows are created anew for each snapshot/poll. Cache only within that read,
   // never across calls or approval actions; pending verification still takes
@@ -168,8 +168,8 @@ function createProjection({ getPolicy, adapters, localHost = 'mini', ledger, sen
   }
   async function projectPending(row, actorId) {
     if (row.state !== 'needs_you') return null;
-    if (row.chat.provider === 'codex') return { kind: 'attention', options: [], autonomous: { eligible: false, reason: 'approvals are not supported for codex chats' }, guidance: 'Omar must answer in Cockpit.' };
-    if (getPolicy().approvals?.omarReply === 'questions' && adapters.pendingQuestionForRoute) {
+    if (row.chat.provider === 'codex') return { kind: 'attention', options: [], autonomous: { eligible: false, reason: 'approvals are not supported for codex chats' }, guidance: 'The operator must answer in Cockpit.' };
+    if (getPolicy().approvals?.operatorReply === 'questions' && adapters.pendingQuestionForRoute) {
       const first = screenQuestion(await adapters.pendingQuestionForRoute(row.chat.name), { state: row.state });
       if (first) {
         const current = screenQuestion(await adapters.pendingQuestionForRoute(row.chat.name), { state: row.state });
@@ -185,7 +185,7 @@ function createProjection({ getPolicy, adapters, localHost = 'mini', ledger, sen
     }
     const nativeBefore = await adapters.pendingForRoute?.(row.chat.name, { fresh: true });
     const value = await adapters.pendingFor(row.chat.name, { joined: true, strict: true });
-    if (!value) return { autonomous: { eligible: false, reason: 'unparsed pending' }, kind: 'unparsed', commandSource: 'transcript', commandExact: false, command: '', title: '', options: [], guidance: 'Relay to Omar; no menu could be verified.' };
+    if (!value) return { autonomous: { eligible: false, reason: 'unparsed pending' }, kind: 'unparsed', commandSource: 'transcript', commandExact: false, command: '', title: '', options: [], guidance: 'Relay to the operator; no menu could be verified.' };
     const tool = await adapters.pendingTool?.(row.chat, row.session, value);
     const rawCommand = tool ? `${tool.name} ${tool.command}` : '';
     const sanitized = redact(rawCommand);
@@ -228,7 +228,7 @@ function createProjection({ getPolicy, adapters, localHost = 'mini', ledger, sen
     const reason = verdict.reason.startsWith('flag not allowed: ') ? wrap(row.id, verdict.reason, getPolicy().readMaxChars) : verdict.reason;
     const autonomous = getPolicy().approvals?.autonomous === 'never' ? { eligible: false, reason: 'autonomous approvals disabled' } : { eligible: verdict.readonly && stableBound && owns(row, actorId), reason: !owns(row, actorId) ? 'chat not owned by this Hermes actor' : !stableBound ? 'prompt not bindable' : reason };
     const input = hideInput || hideValues ? { tool: tool?.name, keys: Object.keys(tool?.input || {}) } : tool?.input || {};
-    const result = { ...(nativeId ? { promptId: nativeId, approvalBinding: approvalBinding(tool, bindingSession) } : {}), autonomous, kind, commandSource: tool?.evidenceSource === 'hook' ? 'hook' : 'transcript', commandExact: exact, ...(!exact && tool ? { input: wrap(row.id, JSON.stringify(input), getPolicy().readMaxChars) } : {}), guidance: 'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to Omar and wait.', command: wrap(row.id, hideValues ? tool?.name || '' : sanitized, getPolicy().readMaxChars), title: wrap(row.id, safeDialogTitle(value.title), getPolicy().readMaxChars), options: projectedOptions(value.options).map(option => ({ key: /^[1-9]$/.test(String(option.key)) ? String(option.key) : '', label: wrap(row.id, option.label || '', getPolicy().readMaxChars) })) };
+    const result = { ...(nativeId ? { promptId: nativeId, approvalBinding: approvalBinding(tool, bindingSession) } : {}), autonomous, kind, commandSource: tool?.evidenceSource === 'hook' ? 'hook' : 'transcript', commandExact: exact, ...(!exact && tool ? { input: wrap(row.id, JSON.stringify(input), getPolicy().readMaxChars) } : {}), guidance: 'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to the operator and wait.', command: wrap(row.id, hideValues ? tool?.name || '' : sanitized, getPolicy().readMaxChars), title: wrap(row.id, safeDialogTitle(value.title), getPolicy().readMaxChars), options: projectedOptions(value.options).map(option => ({ key: /^[1-9]$/.test(String(option.key)) ? String(option.key) : '', label: wrap(row.id, option.label || '', getPolicy().readMaxChars) })) };
     Object.defineProperties(result, { _title: { value: safeDialogTitle(value.title) }, _options: { value: value.options || [] }, _tool: { value: tool } });
     return result;
   }
@@ -292,7 +292,7 @@ async function projectPeer(name, params, adapters) {
     || !['0', '1'].includes(owned) || !['0', '1'].includes(hide) || !['0', '1'].includes(questions) || sent.length > 50 || sent.some(hash => !/^[a-f0-9]{16}$/.test(hash))) throw Object.assign(new Error('invalid projection parameters'), { statusCode: 400 });
   const workspaces = await adapters.peerWorkspaces?.() || {};
   const projection = createProjection({ adapters, localHost: 'laptop', sent, owned: owned === '1', wrapped: false,
-    getPolicy: () => ({ readMaxChars: 12000, workspaces, privacy: { hideOmarPrompts: hide !== '0' }, approvals: { autonomous: 'readonly', omarReply: questions === '1' && adapters.hermesPolicy?.()?.approvals?.omarReply === 'questions' ? 'questions' : 'off' } }) });
+    getPolicy: () => ({ readMaxChars: 12000, workspaces, privacy: { hideOperatorPrompts: hide !== '0' }, approvals: { autonomous: 'readonly', operatorReply: questions === '1' && adapters.hermesPolicy?.()?.approvals?.operatorReply === 'questions' ? 'questions' : 'off' } }) });
   const row = await projection.find(`laptop:${name}`, chatCreatedAt);
   const instance = Number.isSafeInteger(row.chat.createdAt) && row.chat.createdAt > 0 ? { chatCreatedAt: row.chat.createdAt } : {};
   // Wait polls need only live state; classify the final pending dialog once.

@@ -16,7 +16,7 @@ function harness() {
 }
 test('Hermes panel uses text-only rows, four switches, counts and approval link; hides when unconfigured', () => {
   const h = harness(), attack='<img src=x onerror=alert(1)>';
-  h.context.renderHermesActivity({configured:true,policy:{autonomous:'readonly',omarReply:'off',hideOmarPrompts:true,omarDevChats:'refuse',createsPerDay:10,liveHermesChats:4,weeklyUsageStopPct:85},todayCreates:2,weeklyUsagePct:12,liveChats:[{id:attack,state:'idle'}],approvals:[{id:attack,status:'pending'}],calls:[{ts:'now',tool:attack,status:'ok',basis:'autonomous',ms:1}]});
+  h.context.renderHermesActivity({configured:true,policy:{autonomous:'readonly',operatorReply:'off',hideOperatorPrompts:true,operatorDevChats:'refuse',createsPerDay:10,liveHermesChats:4,weeklyUsageStopPct:85},todayCreates:2,weeklyUsagePct:12,liveChats:[{id:attack,state:'idle'}],approvals:[{id:attack,status:'pending'}],calls:[{ts:'now',tool:attack,status:'ok',basis:'autonomous',ms:1}]});
   assert.equal(h.elements.get('hermesPanel').hidden,false);
   assert.match(h.elements.get('hermesPolicy').textContent,/readonly.*off.*hidden.*refuse/);
   assert.match(h.elements.get('hermesCounts').textContent,/2 \/ 10.*1 \/ 4.*12%/);

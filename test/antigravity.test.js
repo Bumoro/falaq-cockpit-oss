@@ -70,12 +70,12 @@ test('a live CLI log correlates workspace and client without reading DB contents
   writeDb(root, id, now - 1000);
   writeLog(root, 'cli-live.log', [
     'I server.go] Creating CLI server backend',
-    'I manager.go] Initializing CLI store manager for workspace /Users/o/falaq-wave-two',
+    'I manager.go] Initializing CLI store manager for workspace /Users/o/acme-wave-two',
     `I server.go] Starting conversation update stream for ${id}`,
   ], now);
 
   const [session] = antigravity.activeSessions({ root, now, freshMs: 180_000 });
-  assert.equal(session.cwd, '/Users/o/falaq-wave-two');
+  assert.equal(session.cwd, '/Users/o/acme-wave-two');
   assert.equal(session.client, 'Falaq');
 });
 

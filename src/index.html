@@ -1220,7 +1220,7 @@ function updateUsage(usage) {
 
 function updateNeeds(sessions, tasks) {
   const waiting=(sessions||[]).filter(s=>s.state==='needs_you'), ids=new Set(waiting.map(s=>s.sessionId));
-  const gates=(tasks||[]).filter(t=>['live','stale'].includes(t.displayState)&&!ids.has(t.sessionId)&&/^\s*🔒\s*GATE\s*:/i.test(t.task||''));
+  const gates=(tasks||[]).filter(t=>['live','stale'].includes(t.displayState)&&!ids.has(t.sessionId)&&/^\s*\u{1F512}\s*GATE\s*:/iu.test(t.task||''));
   const labels=[...waiting.map(s=>s.purposeTitle||s.client||'waiting session'),...gates.map(t=>t.task)], el=document.getElementById('needsStrip');
   el.textContent=labels.length?`Needs you: ${labels.length} · ${labels.join(' · ')}`:''; el.classList.toggle('show',!!labels.length);
 }

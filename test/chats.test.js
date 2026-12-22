@@ -803,7 +803,7 @@ test('screen joined option adds -J only for opting-in MCP callers', () => {
 test('short Hermes create refuses a draft that appears before settle delivery', async t => {
   const { chats, dir, log, stub } = freshEnv();
   const frame = path.join(dir, 'draft-frame');
-  fs.writeFileSync(frame, '────────\n❯ Omar draft\n────────\n? for shortcuts');
+  fs.writeFileSync(frame, '────────\n❯ Alex draft\n────────\n? for shortcuts');
   fs.writeFileSync(stub, `#!/bin/bash\necho "$@" >> "${log}"
 if [ "$1" = "load-buffer" ]; then cp "$4" "${log}.buffer"; fi
 if [ "$1" = "paste-buffer" ]; then printf 'pasted-text '; cat "${log}.buffer"; printf '\n'; fi >> "${log}"\nif [ "$1" = "capture-pane" ]; then cat "${frame}"; fi\nexit 0\n`);

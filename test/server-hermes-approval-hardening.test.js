@@ -25,7 +25,7 @@ function approve(tool, questionReplay = false) {
   const nativeRequire = createRequire(path.join(__dirname, '../server.js'));
   const context = vm.createContext({
     answeringChats: new Set(),
-    hermesPolicy: { get: () => ({ approvals: { omarReply: 'questions' } }) },
+    hermesPolicy: { get: () => ({ approvals: { operatorReply: 'questions' } }) },
     controlledChat: () => ({ name: 'ck-h-test', provider: 'claude' }),
     require: name => name === './mcp-projection' ? { INPUT_KEYS, dialogAgrees: () => true } : nativeRequire(name),
     toolInputHash,

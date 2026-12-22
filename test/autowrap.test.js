@@ -33,7 +33,7 @@ afterEach(() => {
   while (dirs.length) fs.rmSync(dirs.pop(), { recursive: true, force: true });
 });
 
-// Omar's live box runs on the DEFAULT threshold (enabled + autoRestart, no explicit thresholdPct), so
+// The operator's live box runs on the DEFAULT threshold (enabled + autoRestart, no explicit thresholdPct), so
 // prove the 0.50 default both APPLIES and FIRES through tick() — not just at the readConfig level.
 test('production default (threshold omitted) wraps an idle session once it crosses 50% context', () => {
   const { calls, deps } = setup({ autoWrap: { enabled: true, autoRestart: true } });

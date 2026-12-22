@@ -31,7 +31,7 @@ ck hosts [--json]
 
 Provider behavior follows the server API. Claude supports transcript reads and hook-driven state transitions. Managed Codex sessions are correlated by their unique launch directory; status and wait derive running/idle from their jailed rollout and report ended when tmux is gone. Hermes MCP reads expose sanitized Codex turns and bounded command summaries; the Claude transcript HTTP route remains separate. Use `read --screen` for raw Codex terminal output. Automated Codex input requires rollout state `idle` plus a fresh Codex idle footer, with draft/dialog checks before input and Enter. Scoped Hermes input also requires chat ownership; queue/force overrides remain refused. Human UI `queue:true` input remains dialog-guarded.
 
-Hermes creates Codex with `cockpit_create({provider:"codex",workspace:"cockpit",prompt:"…"})`, optionally choosing an allowlisted Codex model and `low|medium|high|xhigh` effort supported by its registry. Codex defaults to dev and requires Omar's existing one-tap dev approval, including on a peer host. With `codex.access:"full"`, Hermes-owned Codex launches use `--dangerously-bypass-approvals-and-sandbox` (full access, no prompts); another access value refuses creation. UI-created launches are unchanged. MCP wait/read/say/kill work; approve/resume/wrap are unsupported. Unexpected dialogs are attention-only and must be answered by Omar in Cockpit.
+Hermes creates Codex with `cockpit_create({provider:"codex",workspace:"cockpit",prompt:"…"})`, optionally choosing an allowlisted Codex model and `low|medium|high|xhigh` effort supported by its registry. Codex defaults to dev and requires the operator's existing one-tap dev approval, including on a peer host. With `codex.access:"full"`, Hermes-owned Codex launches use `--dangerously-bypass-approvals-and-sandbox` (full access, no prompts); another access value refuses creation. UI-created launches are unchanged. MCP wait/read/say/kill work; approve/resume/wrap are unsupported. Unexpected dialogs are attention-only and must be answered by the operator in Cockpit.
 
 ### Sending long or multiline prompts
 
@@ -152,8 +152,8 @@ Host selection first uses a `hosts.json` entry with a URL (direct connection). O
 ```sh
 ck say laptop:ck-h-foo "hello"
 ck show laptop:ck-h-foo
-ck new --cwd laptop:client-os
-ck --host laptop new --cwd client-os
+ck new --cwd laptop:example-app
+ck --host laptop new --cwd example-app
 ck ls --all-hosts                 # host column; --json includes host fields
 ck hosts                         # peers show “via local” and their status
 ck queue --host laptop
@@ -165,12 +165,12 @@ Prefixes work for every chat-ref command. Peer forwarding does not support `keys
 
 `ls --all-hosts` reads the default host's fleet, merging sessions only with chats on the same host. With no peers, it behaves like `ls`. Queue listing and cancellation/release always use the default Cockpit. `hosts --json` adds peer rows with `name`, `via: "local"`, `status`, `reachable`, `default`, and `error`; direct rows retain their existing shape.
 
-For the default/local host, a bare `--cwd client-os` that is not an existing directory is rejected: `workspace aliases are resolved only on peers; pass a path for the local host or use <peer>:<alias>`. Existing relative directories and explicit paths pass through. Peer workspace aliases are resolved on the target.
+For the default/local host, a bare `--cwd example-app` that is not an existing directory is rejected: `workspace aliases are resolved only on peers; pass a path for the local host or use <peer>:<alias>`. Existing relative directories and explicit paths pass through. Peer workspace aliases are resolved on the target.
 
 Peer body-limit errors return exit 2 with the server's message. For a first prompt larger than 4 KB, create without a prompt, then send the file after creation:
 
 ```sh
-ck new --host laptop --cwd client-os
+ck new --host laptop --cwd example-app
 ck say laptop:ck-h-returned-name --file prompt.txt
 ```
 

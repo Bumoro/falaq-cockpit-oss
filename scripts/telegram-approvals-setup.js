@@ -37,7 +37,7 @@ async function main(args = process.argv.slice(2), dependencies = {}) {
       try { fs.lstatSync(file); if (!args.includes("--rotate")) throw new Error("TELEGRAM_SECRET_EXISTS"); readPrivateFile(file); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
       const secret = encodeBase32(crypto.randomBytes(20));
-      const uri = `otpauth://totp/Falaq%20Cockpit:omar?secret=${secret}&issuer=Falaq%20Cockpit`;
+      const uri = `otpauth://totp/Falaq%20Cockpit:operator?secret=${secret}&issuer=Falaq%20Cockpit`;
       // Feed through stdin, never process arguments or a temporary plaintext file.
       const qr = (dependencies.qr || spawnSync)("qrencode", ["-t", "UTF8", "-o", "-"], { input: uri, encoding: "utf8", timeout: 10000, maxBuffer: 1024 * 1024 });
       if (qr.status !== 0 || !qr.stdout) throw new Error("TELEGRAM_QRENCODE_REQUIRED");

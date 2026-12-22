@@ -9,7 +9,7 @@ const APPROVAL_ID = /^(?:[a-z][a-z0-9-]{0,15}:)?[a-f0-9-]{36}$/;
 const CHAT_ID = /^(?:[a-z][a-z0-9_-]{0,30}:)?ck-[a-z0-9-]{1,40}$/;
 const failure = message => { throw new Error(message); };
 const refuse = message => { throw Object.assign(new Error(message), { status: 400 }); };
-// scope 'ui' is Omar's own page; 'peer' text may come from another host's UI, so only bash mode is refused there.
+// scope 'ui' is the operator's own page; 'peer' text may come from another host's UI, so only bash mode is refused there.
 // [^\S\n] keeps each line match on its line: with /m, \s* would rescan every following blank line (quadratic).
 function validateAutomationText(text, { scope = 'hermes' } = {}) {
   text = text.replace(/\r\n/g, '\n');
@@ -326,7 +326,7 @@ function createHermesActions({ policy, actions, approvals, ledger, gateway, chat
       if (Buffer.byteLength(args.text, 'utf8') > MAX) failure('too long (max 32 KB)');
       if (!['claude', 'codex'].includes(row.provider || 'claude')) failure('unsupported for automation: ' + row.provider + ' chats');
       if (row.provider === 'codex' && !await owned(actor, host, chat)) failure('only chats Hermes started');
-      if (!await owned(actor, host, chat) && (row.profile || 'dev') === 'dev' && (config().prompting?.omarDevChats || 'refuse') === 'refuse') failure("Omar's dev chat: Hermes can't prompt it; ask Omar");
+      if (!await owned(actor, host, chat) && (row.profile || 'dev') === 'dev' && (config().prompting?.operatorDevChats || 'refuse') === 'refuse') failure("the operator's dev chat: Hermes can't prompt it; ask the operator");
       return send(host, chat, args.text, actor);
     }
     if (name === 'cockpit_approve') {
@@ -336,7 +336,7 @@ function createHermesActions({ policy, actions, approvals, ledger, gateway, chat
       if (answered.has(answerKey) && now() - answered.get(answerKey) < 5000) failure('already answered');
       let evidence;
       try {
-        evidence = host === 'mini' ? await readPending(chat, actor.id) : result(await forward(host, 'GET', `/api/chats/${chat}/mcp?view=status&owned=${await owned(actor,host,chat) ? 1 : 0}&hide=1${config().approvals?.omarReply === 'questions' ? '&questions=1' : ''}`, undefined, actor));
+        evidence = host === 'mini' ? await readPending(chat, actor.id) : result(await forward(host, 'GET', `/api/chats/${chat}/mcp?view=status&owned=${await owned(actor,host,chat) ? 1 : 0}&hide=1${config().approvals?.operatorReply === 'questions' ? '&questions=1' : ''}`, undefined, actor));
       } catch (error) {
         if (host !== 'mini' && ((await gateway.status(host)).status === 'offline' || /offline|timed? ?out|timeout/i.test(error.message))) failure("laptop offline; a permission prompt can't be re-verified");
         throw error;
@@ -350,15 +350,15 @@ function createHermesActions({ policy, actions, approvals, ledger, gateway, chat
       const options = pending._options || pending.options || [];
       const option = options.find(option => String(option.key) === String(args.choice));
       if (!option) failure('no such option');
-      if (persistentOption(option.label)) failure('persistent options can only be chosen by Omar in /live or /m');
+      if (persistentOption(option.label)) failure('persistent options can only be chosen by the operator in /live or /m');
       if (pending.kind === 'question') {
-        if (args.basis !== 'omar_reply') failure('questions require Omar reply');
-        if (config().approvals?.omarReply !== 'questions') failure('question relay is off');
+        if (args.basis !== 'operator_reply') failure('questions require operator reply');
+        if (config().approvals?.operatorReply !== 'questions') failure('question relay is off');
         if (servedRecord.kind !== 'question' || !servedRecord.keys.includes(String(option.key))) failure('prompt changed');
         if (option.freeText || require('./screen-menu').freeTextOption(option.label)) failure('free-text option forbidden');
-      } else if (args.basis === 'omar_reply') { if ((config().approvals?.omarReply || 'off') !== 'single_use') failure('relaying approvals is off; Omar answers in /live or /m'); }
+      } else if (args.basis === 'operator_reply') { if ((config().approvals?.operatorReply || 'off') !== 'single_use') failure('relaying approvals is off; the operator answers in /live or /m'); }
       else if (args.basis === 'autonomous') {
-        if ((config().approvals?.autonomous || 'readonly') !== 'readonly' || pending.kind === 'unparsed' || !pending.commandExact || !pending.autonomous?.eligible || String(option.key) !== '1' || !affirmativeOption(option.label)) failure('not eligible for autonomous approval: ' + (pending.autonomous?.reason || 'single-use affirmative required') + '; relay the numbered options to Omar');
+        if ((config().approvals?.autonomous || 'readonly') !== 'readonly' || pending.kind === 'unparsed' || !pending.commandExact || !pending.autonomous?.eligible || String(option.key) !== '1' || !affirmativeOption(option.label)) failure('not eligible for autonomous approval: ' + (pending.autonomous?.reason || 'single-use affirmative required') + '; relay the numbered options to the operator');
       } else failure('invalid approval basis');
       if (!sameApprovalBinding(servedRecord.binding, pending.approvalBinding)) failure('prompt changed');
       result(host === 'mini' ? await actions.approve(chat, { choice: option.key, promptId: args.promptId, approvalBinding: pending.approvalBinding, approvalOptions: options, ...(pending.kind === 'question' ? { basis: args.basis } : {}) }, actor) : await forward(host, 'POST', `/api/chats/${chat}/approve`, { choice: option.key, promptId: args.promptId, approvalBinding: pending.approvalBinding, approvalOptions: options, ...(pending.kind === 'question' ? { basis: args.basis } : {}) }, actor));
@@ -374,7 +374,7 @@ function createHermesActions({ policy, actions, approvals, ledger, gateway, chat
       const perform = async () => {
         if (operation === 'resume') {
           await reconcile();
-          if (ledger.liveChats().length + ledger.pendingCreates() >= config().caps.liveHermesChats) failure('live Hermes chat limit reached — ask Omar');
+          if (ledger.liveChats().length + ledger.pendingCreates() >= config().caps.liveHermesChats) failure('live Hermes chat limit reached — ask the operator');
         }
         const response = host === 'mini' ? await actions[operation](chat, actor) : await forward(host, operation === 'kill' ? 'DELETE' : 'POST', `/api/chats/${chat}${operation === 'kill' ? '' : '/' + operation}`, {}, actor);
         result(response, operation);

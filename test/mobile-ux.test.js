@@ -109,8 +109,8 @@ test('setHtml replaces only the top-level nodes whose markup changed', () => {
 test('the phone page shortens home paths and keeps the last two segments', () => {
   const ctx = context();
   vm.runInContext(source('shortCwd'), ctx);
-  assert.equal(ctx.shortCwd('/Users/omar/work/dialog'), '~/work/dialog');
-  assert.equal(ctx.shortCwd('/Users/omar/falaq/clients/acme/seo'), '~/…/acme/seo');
+  assert.equal(ctx.shortCwd('/Users/alex/work/dialog'), '~/work/dialog');
+  assert.equal(ctx.shortCwd('/Users/alex/falaq/clients/acme/seo'), '~/…/acme/seo');
   assert.equal(ctx.shortCwd(''), '');
 });
 

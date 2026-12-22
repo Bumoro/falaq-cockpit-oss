@@ -78,8 +78,13 @@ globalThis.CkApp = (() => {
   }
   function stateLine(row, s) {
     const label = CkList.LABEL[row.state] || '', ctx = s.card.context?.pct;
-    return `<span class="state ${row.state}"><i class="lamp ${row.state}"></i>${esc(label)}</span> · ${esc(s.agent)} on ${esc(s.mac)}`
-      + (CkMore.dev() && Number.isFinite(ctx) ? ` · memory ${Math.round(ctx * 100)}% full` : '');
+    return `<span class="sl"><span class="state ${row.state}"><i class="lamp ${row.state}"></i>${esc(label)}</span> · ${esc(s.agent)} on ${esc(s.mac)}</span>` + contextHtml(ctx);
+  }
+  // 100% is Claude Code's auto-compact point; unknown (Codex, Hermes, no data yet) shows nothing.
+  function contextHtml(ctx) {
+    if (!Number.isFinite(ctx)) return '';
+    const pct = Math.max(0, Math.min(100, Math.round(ctx * 100))), level = pct >= 85 ? 'full' : pct >= 70 ? 'warm' : '';
+    return `<span class="ctx ${level}" title="Context used before the chat compacts"><i style="--v:${pct}%" aria-hidden="true"></i>Context ${pct}%</span>${level === 'full' ? '<span class="ctx-hint">Start a new chat soon</span>' : ''}`;
   }
 
   function renderChat() {
@@ -107,6 +112,7 @@ globalThis.CkApp = (() => {
       state.mode = 'chat';
     }
     part('title').textContent = row.title;
+    main.querySelector('.th').style.setProperty('--chat', `var(--hue-${CkList.hue(row)})`);
     part('sub').innerHTML = stateLine(row, s);
     if (!part('menu').open) part('menu-items').innerHTML = menuHtml(s);
     const fromStore = s.local && row.kind !== 'closed', turns = fromStore ? CkStore.get('chat:' + s.name) : state.peerTurns.get(key);
@@ -123,16 +129,19 @@ globalThis.CkApp = (() => {
       unreadable: !!name && ckList.unreadable(s.card) }) });
     const composer = part('composer'), canType = s.local && !s.readOnly && !s.ended;
     composer.hidden = !canType;
-    if (canType && !state.composer) state.composer = CkComposer.mount(composer, { chat: name, mac: location.host, busy: s.working, whole: !!s.card.chat?.mediated });
+    if (canType && !state.composer) state.composer = CkComposer.mount(composer, { chat: name, mac: location.host, busy: s.working, whole: !!s.card.chat?.mediated, onUploaded: refreshFiles });
     state.composer?.setBusy(s.working);
     setMode(state.route.sub || (state.mode === 'details' ? 'details' : baseMode(s)), s);
   }
   function paint(el, html) { if (el.ckHtml !== html) { el.innerHTML = html; el.ckHtml = html; } }
   const baseMode = s => (s.screenOnly && !s.ended ? 'screen' : 'chat');
+  // Uploads and files made since the last transcript change are not in the list until it is fetched again.
+  const refreshFiles = () => state.files && Ck.token().then(() => state.files.refresh()).then(schedule, () => {});
   function setMode(mode, s) {
     const thread = $('#ck-main .thread');
     if (!thread) return;
     if (mode === 'terminal' && (!s.local || s.readOnly || s.ended || s.card.chat?.mediated)) mode = 'chat';
+    if (mode === 'files' && state.mode !== 'files') refreshFiles();
     state.mode = mode;
     thread.dataset.mode = mode;
     part('modebar').hidden = mode === 'chat' || mode === 'screen';
@@ -232,7 +241,13 @@ globalThis.CkApp = (() => {
     else if ((hit = el('[data-act]'))) chatAction(hit.dataset.act);
     else if (el('[data-older]')) { CkConversation.showOlder(state.open); renderChat(); }
     else if ((hit = el('[data-filter]'))) { state.filterMac = hit.dataset.filter; renderList(); }
-    else if ((hit = el('[data-more]'))) CkMore.act(hit).then(() => { paintMore(); if (/^dup-/.test(hit.dataset.more)) checkDuplicates(); });
+    else if ((hit = el('[data-more]'))) CkMore.act(hit).then(result => {
+      paintMore();
+      if (/^dup-/.test(hit.dataset.more)) checkDuplicates();
+      if (result !== 'prefs') return;
+      if (hit.dataset.more === 'dev' && CkMore.dev()) $('#ck-main [aria-label="Queue"]')?.scrollIntoView({ block: 'nearest' });
+      CkMore.load().then(paintMore);
+    });
     else if (el('#ck-theme-btn')) { CkMore.toggleTheme(); if (state.route.view === 'more') renderMain(); }
     else if (state.files && el('[data-ckf-path]')) state.files.handleClick(event);
     if (!el('[data-part="menu"]')) { const menu = part('menu'); if (menu) menu.open = false; }
@@ -256,6 +271,14 @@ globalThis.CkApp = (() => {
     document.addEventListener('scroll', event => {
       if (event.target.matches?.('[data-part="scroll"]') && CkConversation.nearTop(event.target) && event.target.querySelector('[data-older]')) { CkConversation.showOlder(state.open); renderChat(); }
     }, true);
+    // Capture phase, so the terminal's key capture never sees Cmd+Ctrl+N.
+    document.addEventListener('keydown', event => {
+      if (!event.metaKey || !event.ctrlKey || event.altKey || event.shiftKey || (event.key.toLowerCase() !== 'n' && event.code !== 'KeyN')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      state.files?.close();
+      CkRouter.go('#/new');
+    }, true);
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
       const menu = part('menu');
@@ -266,5 +289,5 @@ globalThis.CkApp = (() => {
     setInterval(checkDuplicates, 60000);
   }
 
-  return { start, route, renderAll, state };
+  return { start, route, renderAll, state, contextHtml };
 })();

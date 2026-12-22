@@ -77,7 +77,7 @@ test('MCP prose surface, cross-block state, tool name markers and UI isolation',
     { type: 'tool_use', id: 't2', name: 'Edit', input: { file_path: 'src/x.js', old_string: 'FILE_CONTENT_LEAK', new_string: 'OTHER_LEAK' } },
   ]), row('user', [{ type: 'tool_result', tool_use_id: 't1', content: 'TOOL_RESULT_LEAK' }])]);
   const output = (await toolsFor(file).call('cockpit_read', { chat: 'ck-test' })).content[0].text;
-  assert.match(output, /Omar's prompt, 18 chars/); assert.match(output, /Done\./);
+  assert.match(output, /the operator's prompt, 18 chars/); assert.match(output, /Done\./);
   assert.match(output, /\[tool: Bash\]/); assert.match(output, /\[tool: Edit\]/);
   assert.doesNotMatch(output, /firstpart|secondpart|_LEAK/);
   assert.match(JSON.stringify(parseTranscript(file)), /LABEL_LEAK/);

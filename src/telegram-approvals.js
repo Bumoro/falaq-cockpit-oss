@@ -163,7 +163,7 @@ function createTelegramApprovals(deps) {
     // All sibling buttons become unusable before the side effect, including across restart.
     invalidate(ref.key); persist();
     let applied = false;
-    try { await act(ref, { actor: { scope: 'telegram', id: 'omar' }, auditBasis: 'telegram_totp' }); applied = true; }
+    try { await act(ref, { actor: { scope: 'telegram', id: 'operator' }, auditBasis: 'telegram_totp' }); applied = true; }
     catch { logFailure('action_failed'); }
     const time = new Date(now()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const outcome = applied ? (ref.decision === 'deny' ? '❌ Denied' : `✅ Approved by you · ${time}`) : 'Error — open Cockpit';

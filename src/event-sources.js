@@ -32,14 +32,14 @@ function firstLine(value) {
 }
 
 class EventSources {
-  constructor({ stateDir, approvals, events, pairHost, now = Date.now, peers, hermesActorIds = () => [], hideOmarPrompts = true, peerDebounceMs = 600000, log = console.error }) {
+  constructor({ stateDir, approvals, events, pairHost, now = Date.now, peers, hermesActorIds = () => [], hideOperatorPrompts = true, peerDebounceMs = 600000, log = console.error }) {
     this.log = log;
     this.loggedErrors = new Set();
     this.file = path.join(stateDir, 'events-hermes-sources.json');
     this.approvals = approvals;
     this.peers = peers;
     this.hermesActorIds = hermesActorIds;
-    this.hideOmarPrompts = hideOmarPrompts;
+    this.hideOperatorPrompts = hideOperatorPrompts;
     this.peerDebounceMs = peerDebounceMs;
     this.peersDirty = true;
     this.unsubscribers = [];
@@ -174,7 +174,7 @@ class EventSources {
       if (this.initialized && previous !== entry.status) {
         if (entry.status === 'pending' && previous === undefined) {
           const body = entry.body || {};
-          const hide = typeof this.hideOmarPrompts === 'function' ? this.hideOmarPrompts() : this.hideOmarPrompts;
+          const hide = typeof this.hideOperatorPrompts === 'function' ? this.hideOperatorPrompts() : this.hideOperatorPrompts;
           // Forwarded UI creates and Hermes creates share the target peer principal.
           // Only a local Hermes requester proves the prompt belongs to Hermes.
           const prompt = hide !== false && entry.requestedBy?.scope !== 'hermes'

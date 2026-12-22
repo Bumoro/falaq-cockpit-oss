@@ -33,7 +33,7 @@ test('every non-UI short, long, paste and checkOnly input refuses a draft withou
     { text: 'hello' }, { text: 'x'.repeat(2000) }, { text: 'first\nsecond', mode: 'paste' },
     { text: 'hello', forceAppend: true }, { checkOnly: true },
   ]) {
-    const f = fixture('Omar unsent draft');
+    const f = fixture('Alex unsent draft');
     const result = await f.context.chatInputAction('ck-test', body, { scope });
     assert.equal(result.status, 409); assert.equal(result.body.error, 'draft present');
     assert.equal(f.sends.length, 0);
@@ -41,11 +41,11 @@ test('every non-UI short, long, paste and checkOnly input refuses a draft withou
 });
 test('Hermes and peer wrap refuse a draft; UI retains its input behavior', async () => {
   for (const scope of ['hermes', 'peer']) {
-    const f = fixture('Omar unsent draft');
+    const f = fixture('Alex unsent draft');
     const result = await f.context.chatWrapAction('ck-test', { scope });
     assert.equal(result.status, 409); assert.equal(result.body.error, 'draft present'); assert.equal(f.sends.length, 0);
   }
-  const f = fixture('Omar unsent draft');
+  const f = fixture('Alex unsent draft');
   assert.equal((await f.context.chatInputAction('ck-test', { text: 'hello' }, { scope: 'ui' })).status, 200);
   assert.equal(f.sends.length, 1);
 });

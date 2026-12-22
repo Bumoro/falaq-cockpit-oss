@@ -1,10 +1,10 @@
 {
   "workspaces": {
-    "client-os": {"host": "mini", "path": "/Volumes/Work/dev/client-os"},
-    "pixel-saas": {"host": "mini", "path": "/Volumes/Work/dev/falaq-pixel-saas"},
+    "example-app": {"host": "mini", "path": "/Volumes/Work/dev/example-app"},
+    "pixel-saas": {"host": "mini", "path": "/Volumes/Work/dev/example-app"},
     "cockpit": {"host": "mini", "path": "/Volumes/Work/dev/falaq-cockpit"},
-    "automation": {"host": "mini", "path": "/Volumes/Work/falaq-automation"},
-    "laptop:client-os": {"host": "laptop", "alias": "client-os"},
+    "automation": {"host": "mini", "path": "/Volumes/Work/example-automation"},
+    "laptop:example-app": {"host": "laptop", "alias": "example-app"},
     "laptop:pixel-saas": {"host": "laptop", "alias": "pixel-saas"},
     "laptop:cockpit": {"host": "laptop", "alias": "cockpit"},
     "laptop:automation": {"host": "laptop", "alias": "automation"}
@@ -17,8 +17,8 @@
   "readMaxChars": 8000,
   "approvals": {
     "autonomous": "readonly",
-    "omarReply": "off"
+    "operatorReply": "off"
   },
-  "privacy": {"hideOmarPrompts": true},
-  "prompting": {"omarDevChats": "refuse"}
+  "privacy": {"hideOperatorPrompts": true},
+  "prompting": {"operatorDevChats": "refuse"}
 }

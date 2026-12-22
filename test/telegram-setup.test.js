@@ -5,7 +5,7 @@ const {main}=require(path.join(process.env.CK_REPO_ROOT,"scripts/telegram-approv
 function fixture(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),"ck-tg-setup-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,"totp");fs.writeFileSync(path.join(dir,"config.json"),JSON.stringify({hostId:"mini",telegramApprovals:{totpSecretFile:file}}));let out="",err="";return {dir,file,dependencies:{stateDir:dir,stdout:{write:s=>out+=s},stderr:{write:s=>err+=s},qr:()=>({status:0,stdout:"██ QR ██\n"})},get out(){return out},get err(){return err}};}
 test("setup enrollment emits URI and QR once, creates 0600 secret, refuses overwrite except rotation",async t=>{
  const f=fixture(t);assert.equal(await main(["--init-totp"],f.dependencies),0);
- assert.match(f.out,/^otpauth:\/\/totp\/Falaq%20Cockpit:omar\?secret=[A-Z2-7]{32}&issuer=Falaq%20Cockpit\n██ QR ██\n$/);
+ assert.match(f.out,/^otpauth:\/\/totp\/Falaq%20Cockpit:operator\?secret=[A-Z2-7]{32}&issuer=Falaq%20Cockpit\n██ QR ██\n$/);
  assert.equal(fs.statSync(f.file).mode&0o777,0o600);const old=fs.readFileSync(f.file,"utf8");
  assert.equal(await main(["--init-totp"],f.dependencies),1);assert.equal(fs.readFileSync(f.file,"utf8"),old);
  assert.equal(await main(["--init-totp","--rotate"],f.dependencies),0);assert.notEqual(fs.readFileSync(f.file,"utf8"),old);

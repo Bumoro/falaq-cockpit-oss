@@ -52,9 +52,9 @@ test('Codex creation validates profile, model, effort and explicit full access',
  for(const effort of ['low','medium','high','xhigh']) {const f=setup(t);assert.equal((await f.call('create',{workspace:'test',provider:'codex',prompt:'hello',effort})).status,'pending_approval');}
  for(const access of ['off','sandboxed','']) {const f=setup(t);f.policy.codex.access=access;await assert.rejects(f.call('create',{workspace:'test',provider:'codex',prompt:'hello'}),/codex.access|full/);}
 });
-test('Codex prompting requires Hermes ownership even when Omar dev prompting is enabled',async t=>{
- const f=setup(t);f.policy.prompting.omarDevChats='allow';f.records.push({name:'ck-omar',provider:'codex',profile:'dev',createdBy:{scope:'ui'}});
- await assert.rejects(f.call('say',{chat:'ck-omar',text:'hello'}),/own|started/);assert.equal(f.calls.length,0);
+test('Codex prompting requires Hermes ownership even when operator dev prompting is enabled',async t=>{
+ const f=setup(t);f.policy.prompting.operatorDevChats='allow';f.records.push({name:'ck-alex',provider:'codex',profile:'dev',createdBy:{scope:'ui'}});
+ await assert.rejects(f.call('say',{chat:'ck-alex',text:'hello'}),/own|started/);assert.equal(f.calls.length,0);
 });
 test('Claude default creation remains nondev and uses the Claude model',async t=>{
  const f=setup(t);assert.equal((await f.call('create',{workspace:'test',prompt:'hello'})).status,'started');assert.equal(f.calls[0][1].model,'haiku');assert.equal(f.calls[0][1].profile,'nondev');assert.equal(f.calls[0][1].provider,undefined);

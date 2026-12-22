@@ -288,13 +288,13 @@ test('authScope rejects malformed labels but preserves exact legacy identities',
 test('question audit retains only bound relay metadata and bounded actor identity', async t => {
   const dir = state(t), audit = new AuditLog(dir);
   const event = { scope: 'peer', actorId: 'peer-token', method: 'POST', path: '/api/chats/ck-one/approve',
-    chat: 'ck-one', status: 200, kind: 'hermes-question', basis: 'omar_reply', menuHash: 'a'.repeat(16), key: '1',
+    chat: 'ck-one', status: 200, kind: 'hermes-question', basis: 'operator_reply', menuHash: 'a'.repeat(16), key: '1',
     actor: { scope: 'hermes', id: 'hermes-token', label: 'SECRET LABEL', token: 'SECRET TOKEN' },
     body: 'SECRET BODY', title: 'SECRET QUESTION' };
   await audit.append(event);
   const rows = () => fs.readFileSync(path.join(dir, 'audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   const saved = rows()[0];
-  assert.equal(saved.kind, 'hermes-question'); assert.equal(saved.basis, 'omar_reply');
+  assert.equal(saved.kind, 'hermes-question'); assert.equal(saved.basis, 'operator_reply');
   assert.equal(saved.menuHash, event.menuHash); assert.equal(saved.key, '1');
   assert.deepEqual(saved.actor, { scope: 'hermes', id: 'hermes-token' });
   assert.doesNotMatch(JSON.stringify(saved), /SECRET/);

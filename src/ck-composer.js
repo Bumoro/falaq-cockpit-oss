@@ -63,6 +63,7 @@ globalThis.CkComposer = (() => {
           els.input.value = next;
           els.chips.insertAdjacentHTML('beforeend', `<span class="filechip">${Ck.icon('file')}${esc(file.name || 'pasted file')}</span>`);
           typed();
+          opts.onUploaded?.();
         }
       } catch (error) {
         showError(error.message || 'Upload failed.');

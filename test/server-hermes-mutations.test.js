@@ -17,7 +17,7 @@ async function fixture(t, { initialFailure = false, initialPane = IDLE } = {}) {
   fs.copyFileSync(path.join(__dirname, '..', 'nondev-profile.json'), path.join(dir, 'nondev-profile.json'));
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ alwaysOn: true, update: { check: false, auto: false }, notify: { enabled: false }, dispatch: { enabled: false }, peerPolicy: { workspaces: { test: workspace } } }));
   const policy = { workspaces: { test: { host: 'mini', path: workspace } }, defaults: { model: 'haiku', effort: 'low', profile: 'nondev' }, allowModels: ['haiku'], caps: { createsPerDay: 20, liveHermesChats: 20, weeklyUsageStopPct: 85, callsPerMinute: 200 }, readMaxChars: 8000,
-    approvals: { autonomous: 'readonly', omarReply: 'off' }, privacy: { hideOmarPrompts: true }, prompting: { omarDevChats: 'refuse' } };
+    approvals: { autonomous: 'readonly', operatorReply: 'off' }, privacy: { hideOperatorPrompts: true }, prompting: { operatorDevChats: 'refuse' } };
   const writePolicy = () => fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 }); writePolicy();
   const script = path.join(dir, 'tmux');
   fs.writeFileSync(script, '#!' + process.execPath + '\n' + `
@@ -87,7 +87,7 @@ test('HTTP MCP multiline create uses shared paste, stamps actor, hides manual ow
   assert.ok(ledger.includes('"kind":"prompt"'));
   fs.appendFileSync(path.join(f.projects, name + '.jsonl'), JSON.stringify({ type: 'user', message: { content: 'PRIVATE MANUAL PROMPT' } }) + '\n');
   const read = await f.call('cockpit_read', { chat: created.value.chat });
-  assert.match(read.value, /first line\nsecond line/); assert.doesNotMatch(read.value, /PRIVATE MANUAL/); assert.match(read.value, /Omar's prompt/);
+  assert.match(read.value, /first line\nsecond line/); assert.doesNotMatch(read.value, /PRIVATE MANUAL/); assert.match(read.value, /the operator's prompt/);
   const other = await f.call('cockpit_kill', { chat: created.value.chat }, f.other.token); assert.equal(other.error, true); assert.match(other.value, /only chats Hermes started/);
   assert.ok(!f.log().some(args => args.includes('C-c') || args.includes('Escape')));
 });
@@ -144,7 +144,7 @@ for (const evidenceSource of ['hook', 'transcript']) test(`HTTP ${evidenceSource
   const status = await f.call('cockpit_status', { chat: name }); assert.equal(status.error, false, JSON.stringify(status));
   assert.equal(status.value.pending.commandSource, evidenceSource);
   assert.equal(status.value.pending.promptId, native); assert.equal(status.value.pending.autonomous.eligible, true, JSON.stringify(status));
-  const args = { chat: name, promptId: native, choice: '1', basis: 'omar_reply' };
+  const args = { chat: name, promptId: native, choice: '1', basis: 'operator_reply' };
   assert.match((await f.call('cockpit_approve', args)).value, /relaying approvals is off/);
   assert.match((await f.call('cockpit_approve', { ...args, choice: '2', basis: 'autonomous' })).value, /persistent options/);
   assert.match(JSON.stringify((await f.call('cockpit_approve', { ...args, promptId: 'a'.repeat(16) })).value), /prompt changed/);
@@ -156,7 +156,7 @@ for (const evidenceSource of ['hook', 'transcript']) test(`HTTP ${evidenceSource
 
 
 for (const earlierSubmit of [false, true]) {
-test(`manual UI first-prompt recovery clears MCP failure without exposing or attributing Omar text (earlier submit: ${earlierSubmit})`, async t => {
+test(`manual UI first-prompt recovery clears MCP failure without exposing or attributing Alex text (earlier submit: ${earlierSubmit})`, async t => {
   const f = await fixture(t, { initialFailure: true }), name = 'ck-h-recovery';
   const firstSubmitAt = Date.now() - 10000;
   if (earlierSubmit) {
@@ -170,7 +170,7 @@ test(`manual UI first-prompt recovery clears MCP failure without exposing or att
   }
   assert.equal((await f.call('cockpit_status', { chat: name })).value.promptUndelivered, true);
   const before = fs.readFileSync(path.join(f.dir, 'hermes-ledger.jsonl'), 'utf8');
-  const text = 'PRIVATE OMAR RECOVERY TEXT';
+  const text = 'PRIVATE OPERATOR RECOVERY TEXT';
   const response = await fetch(f.base + '/api/chats/' + name + '/input', {
     method: 'POST', headers: { 'x-cockpit-token': f.ui, 'content-type': 'application/json' }, body: JSON.stringify({ text }),
   });
@@ -179,22 +179,22 @@ test(`manual UI first-prompt recovery clears MCP failure without exposing or att
   assert.ok(chat.firstPromptSentAt); assert.equal(chat.promptUndelivered, undefined);
   assert.ok(chat.lastSubmitAt > firstSubmitAt);
   if (earlierSubmit) assert.equal(chat.firstPromptSentAt, firstSubmitAt, 'recovery preserves the first submit timestamp');
-  assert.doesNotMatch(JSON.stringify(chat), /PRIVATE OMAR RECOVERY TEXT/);
+  assert.doesNotMatch(JSON.stringify(chat), /PRIVATE OPERATOR RECOVERY TEXT/);
   const publicChats = await (await fetch(f.base + '/api/chats', { headers: { 'x-cockpit-token': f.ui } })).json();
   assert.equal(Object.hasOwn(publicChats.find(row => row.name === name), 'lastSubmitAt'), false);
   const status = await f.call('cockpit_status', { chat: name });
   assert.equal(status.value.promptUndelivered, false);
   assert.equal(Object.hasOwn(status.value, 'lastSubmitAt'), false);
-  assert.doesNotMatch(JSON.stringify(status), /PRIVATE OMAR RECOVERY TEXT/);
+  assert.doesNotMatch(JSON.stringify(status), /PRIVATE OPERATOR RECOVERY TEXT/);
   const read = await f.call('cockpit_read', { chat: name });
-  assert.match(read.value, /Omar's prompt/); assert.doesNotMatch(read.value, /PRIVATE OMAR RECOVERY TEXT/);
+  assert.match(read.value, /the operator's prompt/); assert.doesNotMatch(read.value, /PRIVATE OPERATOR RECOVERY TEXT/);
   assert.equal(fs.readFileSync(path.join(f.dir, 'hermes-ledger.jsonl'), 'utf8'), before);
 });
 }
 
 
 const GHOST = fs.readFileSync(path.join(__dirname, 'fixtures/dialogs/suggestion-ghost-v2.1.29x.txt'), 'utf8');
-const DRAFT = '──────\n❯ Omar typed draft\n──────\n? for shortcuts\n';
+const DRAFT = '──────\n❯ Alex typed draft\n──────\n? for shortcuts\n';
 const inputMutations = args => ['load-buffer', 'paste-buffer', 'send-keys'].includes(args[0]);
 
 for (const [kind, prompt] of [['short', 'say hello'], ['multiline', 'say hello\non a second line']]) {
@@ -320,6 +320,6 @@ test('automation text cannot enter Claude Code bash mode or slash commands; UI a
   assert.equal(sent().length, beforePeer, 'no keys reach tmux for refused peer text');
   assert.ok(!fs.existsSync(probe));
 
-  assert.equal((await post(`/api/chats/${name}/input`, f.ui, { text: '!ls' }, 'x-cockpit-token')).status, 200, "Omar's own bash mode stays available");
+  assert.equal((await post(`/api/chats/${name}/input`, f.ui, { text: '!ls' }, 'x-cockpit-token')).status, 200, "the operator's own bash mode stays available");
   assert.equal(fs.readFileSync(path.join(f.dir, 'pasted'), 'utf8'), '!ls');
 });

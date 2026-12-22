@@ -34,11 +34,11 @@ function setup(t, overrides = {}) {
 }
 test('policy switches default strict, independent validation and notify compatibility', t => {
   const f=setup(t);
-  assert.deepEqual(f.policy.approvals,{autonomous:'readonly',omarReply:'off'});
-  assert.deepEqual(f.policy.privacy,{hideOmarPrompts:true});
-  assert.deepEqual(f.policy.prompting,{omarDevChats:'refuse'});
+  assert.deepEqual(f.policy.approvals,{autonomous:'readonly',operatorReply:'off'});
+  assert.deepEqual(f.policy.privacy,{hideOperatorPrompts:true});
+  assert.deepEqual(f.policy.prompting,{operatorDevChats:'refuse'});
   assert.deepEqual(validatePolicy({...f.policy,notify:{anything:true}}).notify,{anything:true});
-  for(const bad of [{approvals:{autonomous:'all'}},{approvals:{omarReply:'yes'}},{privacy:{hideOmarPrompts:1}},{prompting:{omarDevChats:'yes'}},{notify:[]}]) assert.throws(()=>validatePolicy({...f.policy,...bad}));
+  for(const bad of [{approvals:{autonomous:'all'}},{approvals:{operatorReply:'yes'}},{privacy:{hideOperatorPrompts:1}},{prompting:{operatorDevChats:'yes'}},{notify:[]}]) assert.throws(()=>validatePolicy({...f.policy,...bad}));
 });
 test('ledger hashes normalize multiline whitespace and never persist prompt text',t=>{
   const f=setup(t), text='first  \r\nnext\t\n';
@@ -158,13 +158,13 @@ test('readiness expires honestly without submitting',async t=>{
   await assert.rejects(f.call('create',{workspace:'test',prompt:'hello\nthere'}),/started but the first prompt was not delivered/);
   assert.equal(f.ledger.todayCreates(),1);
 });
-test('say refuses Omar dev by default, allows nondev and owned dev, maps input refusals',async t=>{
-  const f=setup(t);f.records.push({name:'ck-omar',profile:'dev',createdBy:{scope:'ui'}});
-  await assert.rejects(f.call('say',{chat:'ck-omar',text:'hello'}),/Omar's dev chat/);
-  f.records[0].profile='nondev';assert.equal((await f.call('say',{chat:'ck-omar',text:'hello'})).status,'sent');
-  f.records[0].profile='dev';f.policy.prompting.omarDevChats='allow';await f.call('say',{chat:'ck-omar',text:'hello'});
-  f.actions.input=()=>({status:409,body:{error:'busy',state:'running'}});await assert.rejects(f.call('say',{chat:'ck-omar',text:'hello'}),/chat is busy/);
-  f.actions.input=()=>({status:409,body:{error:'busy',detail:'left in input box'}});await assert.rejects(f.call('say',{chat:'ck-omar',text:'hello'}),/text pasted but not submitted/);
+test('say refuses operator dev by default, allows nondev and owned dev, maps input refusals',async t=>{
+  const f=setup(t);f.records.push({name:'ck-alex',profile:'dev',createdBy:{scope:'ui'}});
+  await assert.rejects(f.call('say',{chat:'ck-alex',text:'hello'}),/the operator's dev chat/);
+  f.records[0].profile='nondev';assert.equal((await f.call('say',{chat:'ck-alex',text:'hello'})).status,'sent');
+  f.records[0].profile='dev';f.policy.prompting.operatorDevChats='allow';await f.call('say',{chat:'ck-alex',text:'hello'});
+  f.actions.input=()=>({status:409,body:{error:'busy',state:'running'}});await assert.rejects(f.call('say',{chat:'ck-alex',text:'hello'}),/chat is busy/);
+  f.actions.input=()=>({status:409,body:{error:'busy',detail:'left in input box'}});await assert.rejects(f.call('say',{chat:'ck-alex',text:'hello'}),/text pasted but not submitted/);
 });
 test('approval requires served current prompt, defaults off for relays and denies persistent options',async t=>{
   const f=setup(t);await f.call('create',{workspace:'test',prompt:'hello'});
@@ -172,15 +172,15 @@ test('approval requires served current prompt, defaults off for relays and denie
   await assert.rejects(f.call('approve',args),/fetch cockpit_status first/);
   f.api.remember('test','mini:ck-h-1',f.pending);
   await assert.rejects(f.call('approve',{...args,promptId:'0000000000000000'}),/prompt changed/);
-  await assert.rejects(f.call('approve',{...args,basis:'omar_reply'}),/relaying approvals is off/);
+  await assert.rejects(f.call('approve',{...args,basis:'operator_reply'}),/relaying approvals is off/);
   await assert.rejects(f.call('approve',{...args,choice:'2'}),/persistent options/);
   assert.equal((await f.call('approve',args)).status,'sent');
   await assert.rejects(f.call('approve',args),/already answered/);
   assert.equal(f.calls.filter(row=>row[0]==='approve').length,1);
 });
 test('single_use relay permits ineligible write when autonomous never but never persistence',async t=>{
-  const f=setup(t);await f.call('create',{workspace:'test',prompt:'hello'});f.policy.approvals={autonomous:'never',omarReply:'single_use'};f.pending.autonomous.eligible=false;f.api.remember('test','mini:ck-h-1',f.pending);
-  const args={chat:'ck-h-1',promptId:f.pending.promptId,choice:'1',basis:'omar_reply'};
+  const f=setup(t);await f.call('create',{workspace:'test',prompt:'hello'});f.policy.approvals={autonomous:'never',operatorReply:'single_use'};f.pending.autonomous.eligible=false;f.api.remember('test','mini:ck-h-1',f.pending);
+  const args={chat:'ck-h-1',promptId:f.pending.promptId,choice:'1',basis:'operator_reply'};
   await assert.rejects(f.call('approve',{...args,basis:'autonomous'}),/not eligible/);
   await assert.rejects(f.call('approve',{...args,choice:'2'}),/persistent/);
   assert.equal((await f.call('approve',args)).status,'sent');
@@ -204,16 +204,16 @@ test('classifier confines paths, disallows shell/config tricks and credential pa
 });
 test('ledger distinguishes queued say from create reservations and preserves created cap on late failure',t=>{
   const f=setup(t),put=extra=>f.ledger.append({actorId:'a',host:'laptop',...extra});
-  put({kind:'queued',chat:'ck-omar',queueId:'say',status:'queued'});assert.equal(f.ledger.todayCreates(),0);
+  put({kind:'queued',chat:'ck-alex',queueId:'say',status:'queued'});assert.equal(f.ledger.todayCreates(),0);
   put({kind:'create',reservationId:'r',status:'reserved'});put({kind:'approval',reservationId:'r',approvalId:'a',status:'pending'});
   put({kind:'create',reservationId:'r',approvalId:'a',chat:'ck-h-one',status:'started'});put({kind:'approval',approvalId:'a',status:'failed'});
   assert.equal(f.ledger.todayCreates(),1);
 });
-test('Hermes prompt hashes on Omar chats do not grant lifecycle ownership',async t=>{
-  const f=setup(t);f.records.push({name:'ck-omar',profile:'nondev',createdBy:{scope:'ui'}});
-  await f.call('say',{chat:'ck-omar',text:'my request'});
-  assert.deepEqual(f.ledger.promptHashes('test','mini','ck-omar'),[promptHash('my request')]);
-  assert.equal(f.ledger.owns('test','mini','ck-omar'),false);
+test('Hermes prompt hashes on operator chats do not grant lifecycle ownership',async t=>{
+  const f=setup(t);f.records.push({name:'ck-alex',profile:'nondev',createdBy:{scope:'ui'}});
+  await f.call('say',{chat:'ck-alex',text:'my request'});
+  assert.deepEqual(f.ledger.promptHashes('test','mini','ck-alex'),[promptHash('my request')]);
+  assert.equal(f.ledger.owns('test','mini','ck-alex'),false);
 });
 test('removed dev workspace failure releases pending reservation on next create',async t=>{
   const f=setup(t);f.policy.caps.createsPerDay=1;
@@ -402,10 +402,10 @@ test('approval binds served command and passes binding to final shared action',a
   assert.deepEqual(f.calls.find(row=>row[0]==='approve')[2].approvalOptions,f.pending.options);
 });
 
-for (const basis of ['autonomous', 'omar_reply']) test('2.1.289 project reading grant is refused under ' + basis, async t => {
+for (const basis of ['autonomous', 'operator_reply']) test('2.1.289 project reading grant is refused under ' + basis, async t => {
   const f = setup(t);
   await f.call('create', { workspace: 'test', prompt: 'hello' });
-  f.policy.approvals.omarReply = 'single_use';
+  f.policy.approvals.operatorReply = 'single_use';
   f.pending.options[1].label = 'Yes, allow reading from /tmp/fixture from this project';
   f.api.remember('test', 'mini:ck-h-1', f.pending);
   await assert.rejects(f.call('approve', { chat: 'ck-h-1', promptId: f.pending.promptId, choice: '2', basis }), /persistent options/);
@@ -571,46 +571,46 @@ test('registry pendingPrompt alone keeps inline delivery pending', async t => {
 
 function questionSetup(t) {
   const f = setup(t);
-  f.records.push({ name: 'ck-omar', provider: 'claude', profile: 'dev' });
-  f.policy.approvals.omarReply = 'questions';
+  f.records.push({ name: 'ck-alex', provider: 'claude', profile: 'dev' });
+  f.policy.approvals.operatorReply = 'questions';
   Object.assign(f.pending, { kind: 'question', autonomous: { eligible: false }, commandExact: false,
     options: [{ key: '1', label: 'Customers' }, { key: '2', label: 'Partners' }],
     approvalBinding: { tool: 'AskUserQuestion', inputHash: 'menu-hash', sessionId: 'one', episodeAt: 1 } });
-  const args = { chat: 'ck-omar', choice: '1', promptId: f.pending.promptId, basis: 'omar_reply' };
+  const args = { chat: 'ck-alex', choice: '1', promptId: f.pending.promptId, basis: 'operator_reply' };
   return { ...f, args };
 }
-test('questions relay requires recently served actor/chat/key and Omar reply', async t => {
+test('questions relay requires recently served actor/chat/key and operator reply', async t => {
   const f = questionSetup(t);
   await assert.rejects(f.call('approve', f.args), /fetch cockpit_status first/);
   f.api.remember('test', 'mini:ck-other', f.pending);
   await assert.rejects(f.call('approve', f.args), /fetch cockpit_status first/);
-  f.api.remember('other', 'mini:ck-omar', f.pending);
+  f.api.remember('other', 'mini:ck-alex', f.pending);
   await assert.rejects(f.call('approve', f.args), /fetch cockpit_status first/);
-  f.api.remember('test', 'mini:ck-omar', f.pending);
-  await assert.rejects(f.call('approve', { ...f.args, basis: 'autonomous' }), /questions require Omar reply/);
+  f.api.remember('test', 'mini:ck-alex', f.pending);
+  await assert.rejects(f.call('approve', { ...f.args, basis: 'autonomous' }), /questions require operator reply/);
   f.pending.options.push({ key: '3', label: 'New option not served' });
   await assert.rejects(f.call('approve', { ...f.args, choice: '3' }), /prompt changed/);
   assert.equal((await f.call('approve', f.args)).status, 'sent');
-  assert.equal(f.calls.find(row => row[0] === 'approve')[2].basis, 'omar_reply');
+  assert.equal(f.calls.find(row => row[0] === 'approve')[2].basis, 'operator_reply');
   await assert.rejects(f.call('approve', f.args), /already answered/);
 });
 for (const policy of ['off', 'single_use']) test(`question relay refuses ${policy}`, async t => {
-  const f = questionSetup(t); f.policy.approvals.omarReply = policy;
-  f.api.remember('test', 'mini:ck-omar', f.pending);
+  const f = questionSetup(t); f.policy.approvals.operatorReply = policy;
+  f.api.remember('test', 'mini:ck-alex', f.pending);
   await assert.rejects(f.call('approve', f.args), /question relay is off/);
 });
 test('question relay refuses persistent/free text options and expired observation', async t => {
   const f = questionSetup(t);
   for (const label of ["Yes, don't ask again", 'Type something.', 'Chat about this']) {
-    f.pending.options[0].label = label; f.api.remember('test', 'mini:ck-omar', f.pending);
+    f.pending.options[0].label = label; f.api.remember('test', 'mini:ck-alex', f.pending);
     await assert.rejects(f.call('approve', f.args), /persistent options|free-text option forbidden/);
   }
   f.advance(30 * 60 * 1000 + 1);
   await assert.rejects(f.call('approve', f.args), /fetch cockpit_status first/);
   assert.equal(f.calls.length, 0);
 });
-test('questions policy does not enable Omar permission replies', async t => {
+test('questions policy does not enable operator permission replies', async t => {
   const f = questionSetup(t); f.pending.kind = 'permission';
-  f.api.remember('test', 'mini:ck-omar', f.pending);
+  f.api.remember('test', 'mini:ck-alex', f.pending);
   await assert.rejects(f.call('approve', f.args), /relaying approvals is off/);
 });

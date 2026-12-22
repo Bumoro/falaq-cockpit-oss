@@ -174,7 +174,7 @@ test('search execution flags and unsupported grep aliases remain refused', t => 
   const {workspace} = setup(t);
   const check = command => classifyReadOnly({name:'Bash',input:{command}},{envScrubbed:true,workspaceRoot:workspace,cwd:workspace});
   for (const flag of ['--pre cat','--pre=cat','--pre-glob README.md','--pre-glob=README.md','-z','--search-zip','--files','--type-add custom:README.md','--type-add=custom:README.md']) {
-    assert.equal(check(`rg ${flag} safe README.md`).reason,'rg requires Omar approval',flag);
+    assert.equal(check(`rg ${flag} safe README.md`).reason,'rg requires operator approval',flag);
   }
   for (const command of ['egrep','fgrep','zgrep']) assert.equal(check(`${command} safe README.md`).reason,'command not allowed',command);
   for (const command of ['grep']) {
@@ -220,11 +220,11 @@ test('every command follows its exact flag allowlist', t => {
   for (const operand of ['-L','-P','--','README.md']) assert.equal(check(`pwd ${operand}`).readonly,false);
 });
 
-test('rg always requires Omar; grep does not use the launch marker as proof', async t => {
+test('rg always requires the operator; grep does not use the launch marker as proof', async t => {
   const { workspace } = setup(t);
   for (const envScrubbed of [undefined, false, 'true', 1, true]) {
     const result = await pending(workspace, workspace, 'rg safe README.md', workspace, { envScrubbed });
-    assert.deepEqual(result.autonomous, { eligible: false, reason: 'rg requires Omar approval' });
+    assert.deepEqual(result.autonomous, { eligible: false, reason: 'rg requires operator approval' });
     assert.equal((await pending(workspace, workspace, 'grep safe README.md', workspace, { envScrubbed })).autonomous.eligible, true);
   }
 });

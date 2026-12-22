@@ -35,27 +35,27 @@ test('input cap is enforced independently of timing', () => {
 });
 const R = '─'.repeat(60);
 const dialog = (name, command) => parsePrompt(['partial', R, name === 'Bash' ? 'Bash command' : name, command, 'Do you want to proceed?', '❯ 1. Yes', '  2. No', R].join('\n'), { strict: true });
-function fixture(name = 'ck-omar', pending, screen) {
+function fixture(name = 'ck-alex', pending, screen) {
   return createTools({ ledger: { promptHashes: () => name === 'ck-h-own' ? [promptHash('private prompt PASSWORD=abc123')] : [] }, policy: { workspaces: {}, caps: {}, readMaxChars: 8000 }, adapters: {
     listChats: () => [{ name, alive: true }], buildSessions: () => [{ chatName: name, state: 'needs_you' }],
     pendingFor: () => screen, pendingTool: () => pending,
     readTurns: () => [{ role: 'user', text: 'private prompt PASSWORD=abc123' }, { role: 'assistant', blocks: [{ type: 'text', text: 'Done.' }, { type: 'tool', name: 'Edit', file_path: '/tmp/password=SuperSecretPW1.txt', input: { file_path: '/tmp/' + 'ab12'.repeat(8) } }] }],
   } });
 }
-test('Omar prompts hidden across read, status and list; Hermes prompts sanitized', async () => {
-  for (const name of ['ck-omar', 'ck-h-own']) {
+test('operator prompts hidden across read, status and list; Hermes prompts sanitized', async () => {
+  for (const name of ['ck-alex', 'ck-h-own']) {
     const tools = fixture(name);
     for (const [method, args] of [['cockpit_read', { chat: name }], ['cockpit_status', { chat: name }], ['cockpit_list', {}]]) {
       const output = (await tools.call(method, args)).content[0].text;
       assert.doesNotMatch(output, /abc123|SuperSecretPW1|ab12ab12|\/tmp\//);
-      assert.ok(name === 'ck-omar' ? output.includes("Omar's prompt, 30 chars") : output.includes('private prompt'));
+      assert.ok(name === 'ck-alex' ? output.includes("the operator's prompt, 30 chars") : output.includes('private prompt'));
       if (method === 'cockpit_read') assert.match(output, /\[tool: Edit\]/);
     }
   }
 });
 for (const [name, input, command] of [['Bash', { command: 'git status', timeout: 1000 }, 'git status'], ['Read', { file_path: 'src/a.js', offset: 1 }, 'src/a.js'], ['Grep', { pattern: 'TODO', path: 'src', '-n': true }, 'TODO src'], ['Glob', { pattern: '*.js', path: 'src' }, '*.js src']]) test('two sources agree: ' + name, async () => {
-  const tools = fixture('ck-omar', { name, input, command }, dialog(name, command.replace(' ', '\n  ')));
-  const pending = JSON.parse((await tools.call('cockpit_status', { chat: 'ck-omar' })).content[0].text).pending;
+  const tools = fixture('ck-alex', { name, input, command }, dialog(name, command.replace(' ', '\n  ')));
+  const pending = JSON.parse((await tools.call('cockpit_status', { chat: 'ck-alex' })).content[0].text).pending;
   assert.equal(pending.commandExact, true); assert.equal(pending.kind, 'permission'); assert.ok(pending.command.includes(command));
 });
 for (const [name, input, command, screenName, screenCommand] of [
@@ -69,8 +69,8 @@ for (const [name, input, command, screenName, screenCommand] of [
   ['Write', { file_path: 'a', content: 'visible content' }, 'a', 'Write', 'a'],
   ['Edit', { file_path: 'a', new_string: 'visible content' }, 'a', 'Edit', 'a'],
 ]) test('fail closed and relay all input: ' + JSON.stringify(input) + screenCommand, async () => {
-  const tools = fixture('ck-omar', { name, input, command }, dialog(screenName, screenCommand));
-  const pending = JSON.parse((await tools.call('cockpit_status', { chat: 'ck-omar' })).content[0].text).pending;
+  const tools = fixture('ck-alex', { name, input, command }, dialog(screenName, screenCommand));
+  const pending = JSON.parse((await tools.call('cockpit_status', { chat: 'ck-alex' })).content[0].text).pending;
   assert.equal(pending.commandExact, false); assert.equal(pending.kind, 'unparsed');
   for (const key of Object.keys(input)) assert.ok(pending.input.includes(key));
   if (input.content || input.new_string) assert.ok(!pending.input.includes('visible content'));

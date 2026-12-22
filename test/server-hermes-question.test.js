@@ -35,14 +35,14 @@ function setup({ policy = 'questions', forwarded = false, label, final = 'same',
         return { ...pending, evidenceStable: false };
       }
       return pending;
-    }, hermesPolicy: { get: () => ({ approvals: { omarReply: policy } }) },
+    }, hermesPolicy: { get: () => ({ approvals: { operatorReply: policy } }) },
     sameBindingContext: isDeepStrictEqual, bindingContext: () => context,
     auditLog: { append: row => { audits.push(row); return Promise.resolve(); } },
     chatsMod: { loadChatsStrict: () => [{ name: chat }], isAlive: () => true, sendKey: (_name, key) => keys.push(key) },
   });
   vm.runInContext(action, sandbox);
   const actor = forwarded ? { scope: 'peer', id: 'mini-peer' } : { scope: 'hermes', id: 'hermes-one' };
-  const body = { promptId: question.promptId, approvalBinding: question.approvalBinding, choice: '1', basis: 'omar_reply',
+  const body = { promptId: question.promptId, approvalBinding: question.approvalBinding, choice: '1', basis: 'operator_reply',
     ...(forwarded ? { requestedBy: { scope: 'hermes', id: 'hermes-one' } } : {}) };
   return { keys, audits, body, pending, session, send: changes => sandbox.chatApproveAction(chat, { ...body, ...changes }, actor) };
 }
@@ -52,7 +52,7 @@ for (const forwarded of [false, true]) test(`question relay ${forwarded ? 'forwa
   assert.deepEqual(f.keys, ['1']);
   assert.equal(f.audits[0].kind, 'hermes-question');
   assert.equal(f.audits[0].actor.id, 'hermes-one');
-  assert.equal(f.audits[0].basis, 'omar_reply');
+  assert.equal(f.audits[0].basis, 'operator_reply');
   assert.match(f.audits[0].menuHash, /^[a-f0-9]{16}$/);
   assert.equal(f.send().status, 409);
   assert.deepEqual(f.keys, ['1']);
@@ -82,7 +82,7 @@ test('chat A served Hermes prompt ID cannot answer an identical menu in chat B w
   const a = setup({ chat: 'ck-a', toolId: 'tool-a' });
   const b = setup({ chat: 'ck-b', toolId: 'tool-b' });
   const projection = createProjection({
-    getPolicy: () => ({ readMaxChars: 8000, workspaces: {}, approvals: { omarReply: 'questions' } }),
+    getPolicy: () => ({ readMaxChars: 8000, workspaces: {}, approvals: { operatorReply: 'questions' } }),
     adapters: {
       listChats: () => [{ name: 'ck-a', alive: true, provider: 'claude' }],
       buildSessions: () => [a.session], readTurns: () => [],

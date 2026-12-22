@@ -78,6 +78,7 @@ Stops the server (identity-checked SIGTERM, then SIGKILL after 5 s, with a warni
 - `scripts/drive-phone-laptop.js` with the stand-in `scripts/claude-sim.js` (`claude-sim.sh` as chat command): two real instances as peers, launched with `CKV_PEER_RUN` (`features/phone-laptop.md`).
 - `scripts/drive-pairing.js`: `/`, `/new`, `/home` and pairing on two https `ts.net` names, Chromium and WebKit (`features/phone-laptop.md`).
 - `scripts/seed-chat-files.js` and `scripts/drive-chat-files.js`: the chat-files fixture and journey (`features/chat-files.md`).
+- `scripts/seed-chat-outputs.js` and `scripts/drive-chat-outputs.js`: chat outputs on `/new` (Bash, ffmpeg video with Range, artifacts, uploads), file contrast and Cmd+Ctrl+N (`features/chat-files.md`).
 
 None of these files is named `*.test.js`: `run-tests.sh` only collects `test/*.test.js`, and nothing under `.claude/` may become a test. Keep it that way.
 

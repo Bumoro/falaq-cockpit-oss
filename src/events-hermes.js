@@ -114,7 +114,7 @@ function selectedData(type, input = {}, stored = false, host = 'local') {
 // Single synchronous writer per STATE_DIR. The transaction journal lets a process interrupted
 // between log append and state replacement recover episode/cursor/rate state without replay.
 class HermesEvents {
-  constructor({ stateDir, host = 'local', now = Date.now, policy, config, hideOmarPrompts = true, peerOrigins = {}, onSourceEvent, maxBytes = 5 * 1024 * 1024, maxBuffer = 500, flushWindowMs = 3600000 } = {}) {
+  constructor({ stateDir, host = 'local', now = Date.now, policy, config, hideOperatorPrompts = true, peerOrigins = {}, onSourceEvent, maxBytes = 5 * 1024 * 1024, maxBuffer = 500, flushWindowMs = 3600000 } = {}) {
     this.onSourceEvent = onSourceEvent;
     if (!stateDir || typeof host !== 'string' || !host || typeof now !== 'function') throw new TypeError('invalid event configuration');
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new TypeError('invalid rotation size');
@@ -123,7 +123,7 @@ class HermesEvents {
     this.now = now;
     this.policy = policy;
     this.config = config;
-    this.hideOmarPrompts = hideOmarPrompts;
+    this.hideOperatorPrompts = hideOperatorPrompts;
     this.peerOrigins = peerOrigins;
     this.maxBytes = maxBytes;
     if (!Number.isSafeInteger(maxBuffer) || maxBuffer < 1 || !Number.isSafeInteger(flushWindowMs) || flushWindowMs < 1) throw new TypeError('invalid buffer settings');
@@ -220,7 +220,7 @@ class HermesEvents {
       return { ...entry, data };
     }
     const data = reclipStored(entry.type, entry.data, entry.host);
-    if (entry.owner !== 'hermes' && (typeof this.hideOmarPrompts === 'function' ? this.hideOmarPrompts() : this.hideOmarPrompts) !== false) {
+    if (entry.owner !== 'hermes' && (typeof this.hideOperatorPrompts === 'function' ? this.hideOperatorPrompts() : this.hideOperatorPrompts) !== false) {
       if (entry.type.startsWith('chat.')) data.title = entry.chat || '';
       if (entry.type === 'approval.pending') data.prompt = 'Dev approval requested';
     }
@@ -322,7 +322,7 @@ class HermesEvents {
       if (Number(this.now()) < this.retryAt) throw Object.assign(new Error('event writer retry deferred'), { code: 'EAGAIN' });
       try {
         const recovered = new HermesEvents({ stateDir: this.stateDir, host: this.host, now: this.now, policy: this.policy, config: this.config,
-          hideOmarPrompts: this.hideOmarPrompts, peerOrigins: this.peerOrigins, maxBytes: this.maxBytes, maxBuffer: this.maxBuffer, flushWindowMs: this.flushWindowMs });
+          hideOperatorPrompts: this.hideOperatorPrompts, peerOrigins: this.peerOrigins, maxBytes: this.maxBytes, maxBuffer: this.maxBuffer, flushWindowMs: this.flushWindowMs });
         this.generations = recovered.generations;
         this.state = recovered.state; this.serializedState = recovered.serializedState; this.failed = false;
         this.compactionCache?.clear();
@@ -438,7 +438,7 @@ class HermesEvents {
     try { this.onSourceEvent?.(entry); } catch (_) {}
     if (!this._allowed(entry, config)) return null;
     if (entry.type.startsWith('chat.') && entry.owner !== 'hermes'
-        && (typeof this.hideOmarPrompts === 'function' ? this.hideOmarPrompts() : this.hideOmarPrompts) !== false) entry.data.title = entry.chat || '';
+        && (typeof this.hideOperatorPrompts === 'function' ? this.hideOperatorPrompts() : this.hideOperatorPrompts) !== false) entry.data.title = entry.chat || '';
     this.state.sent = this.state.sent.filter(time => time > at - 3600000);
     if (config.mode !== 'peer-source' && (this._urgent(entry) ? !this._urgentRoom(entry, config, at)
         : this._quiet(config, at) || this.state.sent.length >= config.maxPerHour)) {
@@ -644,7 +644,7 @@ class HermesEvents {
         if (event.type === 'approval.pending') {
           // A target peer principal also represents forwarded UI requests. Older
           // or differently configured targets cannot establish prompt ownership.
-          if ((typeof this.hideOmarPrompts === 'function' ? this.hideOmarPrompts() : this.hideOmarPrompts) !== false) data.prompt = 'Dev approval requested';
+          if ((typeof this.hideOperatorPrompts === 'function' ? this.hideOperatorPrompts() : this.hideOperatorPrompts) !== false) data.prompt = 'Dev approval requested';
           const origins = typeof this.peerOrigins === 'function' ? this.peerOrigins() : this.peerOrigins;
           const originURL = Object.hasOwn(origins || {}, alias) ? origins[alias] : null;
           if (!originURL || data.url !== originURL + '/m#approval-' + data.id) delete data.url;

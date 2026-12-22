@@ -1,6 +1,6 @@
 # Telegram approval buttons
 
-Cockpit can run a separate approval bot on the **mini only**. The deterministic Cockpit handler sends buttons for Claude/Codex dev-session requests and Claude chat permission/question prompts on the mini and connected laptop. Hermes never receives the bot token or handles the buttons. Hermes policy remains `approvals.autonomous: readonly`, `omarReply: off`; dev sessions still require one tap and Codex full-access rules remain unchanged.
+Cockpit can run a separate approval bot on the **mini only**. The deterministic Cockpit handler sends buttons for Claude/Codex dev-session requests and Claude chat permission/question prompts on the mini and connected laptop. Hermes never receives the bot token or handles the buttons. Hermes policy remains `approvals.autonomous: readonly`, `operatorReply: off`; dev sessions still require one tap and Codex full-access rules remain unchanged.
 
 The bot uses outbound HTTPS long polling; it opens no port. The phone can use Telegram without joining the tailnet. Every message includes the Cockpit fallback URL when `pairHost` is configured; that URL still needs access to Cockpit, normally through Tailscale.
 

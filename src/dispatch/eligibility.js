@@ -1,6 +1,6 @@
 // src/dispatch/eligibility.js — pure allowlist filter. Order matters: GATE veto is checked FIRST.
 'use strict';
-const GATE_RE = /^\s*🔒\s*GATE\s*:/i;                       // absolute veto, matches the CLAUDE.md §6 prefix
+const GATE_RE = /^\s*\u{1F512}\s*GATE\s*:/iu;               // absolute veto: lock emoji + "GATE:" marks a human-only task
 const ACTIONABLE = new Set(['active', 'todo', 'open', 'in_progress', 'pending']);
 
 function isEligible(task, ctx) {

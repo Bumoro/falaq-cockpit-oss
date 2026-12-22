@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { ckPage, root } = require('./_ck-page.js');
+const { ckPage, root, ORDER } = require('./_ck-page.js');
 
 const plain = v => JSON.parse(JSON.stringify(v));
 
@@ -70,7 +70,18 @@ test('Files opens files-view for the chat transcript path', async () => {
   assert.match(view.listHTML(), /data-ckf-path="\/w\/report\.md"/);
 });
 
-test('Chat details show the Mac, memory, While you were away and the attach command', () => {
+test('the chat header shows context always: amber from 70%, red with a hint from 85%, nothing when unknown', () => {
+  const { contextHtml } = ckPage({ files: [...ORDER, 'ck-app.js'] }).ctx.CkApp;
+  assert.match(contextHtml(0.42), /^<span class="ctx " [^>]*><i style="--v:42%"[^>]*><\/i>Context 42%<\/span>$/);
+  assert.match(contextHtml(0.7), /class="ctx warm"[\s\S]*Context 70%<\/span>$/);
+  assert.match(contextHtml(0.85), /class="ctx full"[\s\S]*Context 85%<\/span><span class="ctx-hint">Start a new chat soon<\/span>$/);
+  assert.match(contextHtml(1.3), /--v:100%[\s\S]*Context 100%<\/span><span class="ctx-hint">/, 'clamped to 100');
+  assert.match(contextHtml(-0.2), /--v:0%[\s\S]*Context 0%/, 'clamped to 0');
+  assert.match(contextHtml(0), /Context 0%/, 'a known 0 is shown');
+  for (const unknown of [undefined, null, NaN, Infinity]) assert.equal(contextHtml(unknown), '', String(unknown));
+});
+
+test('Chat details show the Mac, context, While you were away and the attach command', () => {
   const html = ckPage().ctx.CkTerminal.detailsHtml({ chat: { name: 'ck-d' }, provider: 'claude', model: 'opus', cwd: '/w/site', context: { pct: 0.42 }, completedActions: [{ name: 'Ran tests', label: 'all green' }], _d: 'idle' }, 'laptop');
   for (const text of ['laptop', 'claude · opus', '42%', 'While you were away', 'Ran tests', 'tmux attach -t ck-d']) assert.ok(html.includes(text), text);
 });
@@ -120,4 +131,17 @@ test('terminal screen: rule rows become CSS lines, trailing blanks go, text is e
     assert.equal(CkTerminal.screenHtml(table), table + '\n', 'table and box rows stay text');
   const css = require('node:fs').readFileSync(require('node:path').join(root, 'src', 'ck-ui.css'), 'utf8');
   assert.match(css, /\.term pre\{[^}]*overflow:hidden auto;[^}]*white-space:pre-wrap;overflow-wrap:anywhere\}/);
+});
+
+test('fix-up 3: an older Files reply never overwrites a newer one', async () => {
+  const page = ckPage();
+  const pending = [];
+  page.ctx.fetch = url => new Promise(resolve => pending.push(list => resolve({ ok: true, status: 200, headers: { get: () => null }, json: async () => list })));
+  const view = page.ctx.ckFiles.create({ listUrl: () => '/api/chats/ck-a/files?path=t', fileUrl: () => '', headers: () => ({}), markdown: t => t });
+  const first = view.refresh(), second = view.refresh();
+  pending[1]([{ path: '/w/new.md', name: 'new.md', kind: 'created', exists: true, events: [] }]);
+  await second;
+  pending[0]([{ path: '/w/old.md', name: 'old.md', kind: 'created', exists: true, events: [] }]);
+  assert.equal(await first, false, 'the superseded reply is dropped');
+  assert.deepStrictEqual(view.files.map(f => f.name), ['new.md']);
 });

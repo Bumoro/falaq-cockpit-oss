@@ -32,13 +32,13 @@ test('needs_pinned_oldest_first_with_counts', () => {
 test('topics_from_client_other_fallback', () => {
   const { ctx } = list();
   const model = ctx.chatListModel([
-    card('ck-a', { client: 'Client-OS', lastActivityAt: now - 50000 }),
+    card('ck-a', { client: 'Example-App', lastActivityAt: now - 50000 }),
     card('ck-b', { client: 'Falaq Pixel', lastActivityAt: now - 1000 }),
-    card('ck-c', { client: 'Client-OS', lastActivityAt: now - 2000 }),
+    card('ck-c', { client: 'Example-App', lastActivityAt: now - 2000 }),
     card('ck-d', { lastActivityAt: now - 3000 }),
   ]);
   assert.deepEqual(plain(model.topics.map(t => [t.name, t.rows.map(r => r.name).join()])),
-    [['Falaq Pixel', 'ck-b'], ['Client-OS', 'ck-c,ck-a'], ['Other', 'ck-d']], 'topics by newest activity, rows newest first');
+    [['Falaq Pixel', 'ck-b'], ['Example-App', 'ck-c,ck-a'], ['Other', 'ck-d']], 'topics by newest activity, rows newest first');
   assert.equal(model.topics[1].rows[0].title, 'ck-c title');
   assert.equal(ctx.ckList.title({ purposeTitle: 'Purpose', chat: { title: 'Chat' } }), 'Purpose');
   assert.equal(ctx.ckList.title({ cwd: '/Users/x/work/acme-seo' }), 'Claude session · acme-seo');
@@ -46,7 +46,7 @@ test('topics_from_client_other_fallback', () => {
 
 test('ended_go_to_ended', () => {
   const { ctx, run, node } = list();
-  const model = ctx.chatListModel([card('ck-live'), card('ck-dead', { _d: 'dead', chat: { name: 'ck-dead', title: 'ck-dead', alive: false } }), { sessionId: 's1', _d: 'ended', client: 'Client-OS', purposeTitle: 'Finished audit', lastActivityAt: now - 9 }]);
+  const model = ctx.chatListModel([card('ck-live'), card('ck-dead', { _d: 'dead', chat: { name: 'ck-dead', title: 'ck-dead', alive: false } }), { sessionId: 's1', _d: 'ended', client: 'Example-App', purposeTitle: 'Finished audit', lastActivityAt: now - 9 }]);
   assert.deepEqual(plain(model.ended.map(r => r.title)), ['Finished audit', 'ck-dead']);
   run('renderChatList(' + JSON.stringify([card('ck-live'), { sessionId: 's1', _d: 'ended', purposeTitle: 'Finished audit' }]) + ')');
   const markup = node('chatList')._html;
@@ -79,15 +79,15 @@ test('rows_truncate_and_dir_auto', () => {
 });
 
 test('build_cards_keeps_client', () => {
-  const { ckList } = page([]).ctx, sessions = [{ sessionId: 's', chatName: 'ck-a', client: 'Client-OS', state: 'idle', questionCount: 2 }], chats = [{ name: 'ck-a', title: 'Chat title', alive: true }];
+  const { ckList } = page([]).ctx, sessions = [{ sessionId: 's', chatName: 'ck-a', client: 'Example-App', state: 'idle', questionCount: 2 }], chats = [{ name: 'ck-a', title: 'Chat title', alive: true }];
   const [built] = ckList.build({ sessions, chats });
-  assert.equal(built.client, 'Client-OS', 'topic comes from the session, never the chat title');
+  assert.equal(built.client, 'Example-App', 'topic comes from the session, never the chat title');
   assert.equal(built.questionCount, 2);
 });
 
 test('no_rerender_without_change', () => {
   const { run, writes } = list();
-  const cards = JSON.stringify([card('ck-a', { client: 'Client-OS' }), card('ck-b', { _d: 'needs_you' })]);
+  const cards = JSON.stringify([card('ck-a', { client: 'Example-App' }), card('ck-b', { _d: 'needs_you' })]);
   run('renderChatList(' + cards + ')'); run('renderChatList(' + cards + ')'); run('renderChatList()');
   assert.equal(writes.length, 1, 'an unchanged tick writes nothing, so focus and scroll stay put');
   assert.match(html, /function setHtml\(el,html\)\{\n  if\(el\._html===html\)return;/);

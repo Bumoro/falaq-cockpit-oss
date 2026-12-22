@@ -42,7 +42,7 @@ def text_only(message):
 UNWRAP=re.compile(r'<<<UNTRUSTED_CHAT_OUTPUT[^\n]*>>>\n?|\n?<<<END_UNTRUSTED_CHAT_OUTPUT>>>')
 
 def plain(value, limit=300):
-    # Cockpit wraps chat text for agents; Omar reads it directly, so show only the text.
+    # Cockpit wraps chat text for agents; the operator reads it directly, so show only the text.
     text=' '.join(UNWRAP.sub('',str(value or '')).split())
     return text if len(text)<=limit else text[:limit-1].rstrip()+'…'
 

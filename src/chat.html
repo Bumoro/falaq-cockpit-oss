@@ -481,7 +481,7 @@ function renderConversation(turns,s){
   document.getElementById('composer').hidden=ended;document.getElementById('ended').hidden=!ended;document.getElementById('input').disabled=ended||sending;document.getElementById('sendButton').disabled=ended||sending||uploading;document.getElementById('attachButton').disabled=ended||sending||uploading;
   // The question card lives in its OWN dock, re-rendered only when the QUESTION changes — on a
   // running chat the transcript churns every poll and a card inside the message list gets destroyed
-  // between a finger's pointerdown and click (Omar: "flickers, has to be done multiple times").
+  // between a finger's pointerdown and click (the operator: "flickers, has to be done multiple times").
   renderPending(s);
   const data=JSON.stringify({turns,state:s.state,ended,mediatedAwaiting,files:filesView.key});if(data===lastJSON)return;lastJSON=data;
   const el=document.getElementById('messages');el.querySelectorAll('details.activity[data-group]').forEach(d=>{const key=d.getAttribute('data-group');if(d.open)activityOpen.add(key);else activityOpen.delete(key);});el.className='';const atBottom=el.scrollTop+el.clientHeight>=el.scrollHeight-60;

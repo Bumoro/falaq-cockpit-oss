@@ -12,7 +12,7 @@ function fixture(t, overrides = {}) {
   fs.writeFileSync(path.join(stateDir, 'totp'), require('../telegram-totp').encodeBase32(Buffer.alloc(20, 1)), { mode: 0o600 });
   fs.writeFileSync(path.join(stateDir, 'peer'), 'a'.repeat(64), { mode: 0o600 });
   const calls = [], logs = [];
-  const service = createTelegramService({ stateDir, config: { hostId: 'mini', privacy: { hideOmarPrompts: true }, telegramApprovals: { enabled: true, chatId: 7, userId: 7, botTokenFile: 'bot', totpSecretFile: 'totp' }, peers: [{ alias: 'laptop', url: 'https://laptop.example', approverTokenFile: 'peer' }] },
+  const service = createTelegramService({ stateDir, config: { hostId: 'mini', privacy: { hideOperatorPrompts: true }, telegramApprovals: { enabled: true, chatId: 7, userId: 7, botTokenFile: 'bot', totpSecretFile: 'totp' }, peers: [{ alias: 'laptop', url: 'https://laptop.example', approverTokenFile: 'peer' }] },
     approvals: { list: () => [], get: () => ({ status: 'pending', tool: 'test' }) }, listChats: async () => [], logger: line => logs.push(line),
     fetchImpl: async (url, options) => {
       calls.push({ url: String(url), options });

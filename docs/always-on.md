@@ -18,7 +18,7 @@ be used to review a first installation without accessing the real LaunchAgents d
 HOME="$(mktemp -d)" ./scripts/install-launchd.sh --dry-run
 ```
 
-After Omar approves deployment and restart, run `./scripts/install-launchd.sh`. It backs up
+After the operator approves deployment and restart, run `./scripts/install-launchd.sh`. It backs up
 any existing plist alongside the original, installs the template, and runs launchctl
 bootout/bootstrap for the current user's GUI domain. The mirror must already contain the
 updated server and start scripts. This installer does not deploy application files.

@@ -57,7 +57,7 @@ test('initialize negotiates supported versions, falls back, and remains stateles
     assert.equal(result.protocolVersion, version === 'future' ? '2025-06-18' : version);
     assert.deepEqual(result.capabilities, { tools: { listChanged: false } });
     assert.equal(result.serverInfo.name, 'falaq-cockpit'); assert.match(result.serverInfo.version, /^0\.4/);
-    assert.ok(result.instructions.includes('only Omar')); assert.ok(INSTRUCTIONS.length <= 600);
+    assert.ok(result.instructions.includes('only the operator')); assert.ok(INSTRUCTIONS.length <= 600);
   }
 });
 test('notifications, malformed requests, batching, methods and version headers', async () => {

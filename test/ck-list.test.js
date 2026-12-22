@@ -210,3 +210,18 @@ test('a chat with working agents still shows as working; another Mac\'s row know
   assert.equal(rows['ck-a'].pageHref, 'https://laptop.example.ts.net/new#/chats/ck-a');
   assert.deepEqual([rows['ck-b'].pageHref, rows['ck-c'].pageHref], ['', '']);
 });
+
+test('a chat colour follows its full folder path; HOME or no folder uses the chat name; 12 colours', () => {
+  const { hue } = ckPage().ctx.CkList;
+  const row = (name, cwd) => ({ key: name, card: { cwd, chat: { name } } });
+  assert.equal(hue(row('ck-a', '/w/site')), hue(row('ck-b', '/w/site/')), 'same folder');
+  const paths = ['/w/site', '/x/site', '/w/cockpit', '/w/pixel', '/w/acme', '/w/globex', '/w/wayne', '/w/vandelay', '/w/gringotts', '/w/oscorp'];
+  assert.ok(new Set(paths.map(f => hue(row('ck-1', f)))).size >= 6, 'ten folders spread over the palette');
+  for (const home of ['/Users/alex', '/Users/alex/', '/home/alex', '', '/']) {
+    assert.equal(hue(row('ck-solo', home)), hue({ key: 'x', chat: { name: 'ck-solo' } }), 'name for ' + JSON.stringify(home));
+  }
+  for (const r of [row('ck-a', '/w/site'), { key: 'req-1' }]) assert.ok(Number.isInteger(hue(r)) && hue(r) >= 0 && hue(r) < 12);
+  const el = { innerHTML: '' };
+  ckPage().ctx.CkList.render(el, { chats: [chat('ck-a')], sessions: [session('ck-a', 'idle')] });
+  assert.match(el.innerHTML, /data-key="ck-a" style="--chat:var\(--hue-(?:[0-9]|1[01])\)">/);
+});

@@ -9,8 +9,8 @@ test('subjectForSession prefers clients and derives useful repository subjects',
   assert.equal(subjectForSession({ client: 'Acme Tailors', cwd: '/work/acme-tailors' }), 'Acme Tailors');
   assert.equal(subjectForSession({ client: 'Falaq (home)', cwd: os.homedir() }), '');
   assert.equal(subjectForSession({ client: 'Anything', cwd: os.homedir() }), '', 'a client mapped to home is generic');
-  assert.equal(subjectForSession({ cwd: path.join(os.homedir(), 'client-os-wt2', 'roles-fixes') }), 'Client-OS');
-  assert.equal(subjectForSession({ cwd: path.join(os.homedir(), 'client-os-wt2', 'roles-fixes', 'src') }), 'Client-OS');
+  assert.equal(subjectForSession({ cwd: path.join(os.homedir(), 'example-app-wt2', 'roles-fixes') }), 'Example-App');
+  assert.equal(subjectForSession({ cwd: path.join(os.homedir(), 'example-app-wt2', 'roles-fixes', 'src') }), 'Example-App');
   assert.equal(subjectForSession({ cwd: path.join(os.homedir(), 'acme-tailors') }), 'Acme-Tailors');
   assert.equal(subjectForSession({ cwd: os.homedir() }), '');
 });
@@ -68,15 +68,15 @@ test('heuristic titles retry the local summarizer after the ten-minute throttle'
 });
 
 test('known subjects prefix titles once and normalize the separator', async (t) => {
-  const { titles } = setup(t, async () => 'client-os - Fix AcmeApp roles bug');
-  await titles.refresh([{ sessionId: 's1', client: 'Client-OS', cwd: '/work/client-os', lastPrompt: 'fix roles' }], 1000);
-  assert.deepEqual(titles.get('s1'), { title: 'client-os — Fix AcmeApp roles bug', source: 'local' });
+  const { titles } = setup(t, async () => 'example-app - Fix AcmeApp roles bug');
+  await titles.refresh([{ sessionId: 's1', client: 'Example-App', cwd: '/work/example-app', lastPrompt: 'fix roles' }], 1000);
+  assert.deepEqual(titles.get('s1'), { title: 'example-app — Fix AcmeApp roles bug', source: 'local' });
 });
 
 test('heuristic fallback is prefixed by a known subject', async (t) => {
   const { titles } = setup(t, async () => { throw new Error('offline'); });
-  await titles.refresh([{ sessionId: 's1', client: 'Client-OS', cwd: '/work/client-os', lastPrompt: 'please fix roles' }], 1000);
-  assert.equal(titles.get('s1').title, 'Client-OS — fix roles');
+  await titles.refresh([{ sessionId: 's1', client: 'Example-App', cwd: '/work/example-app', lastPrompt: 'please fix roles' }], 1000);
+  assert.equal(titles.get('s1').title, 'Example-App — fix roles');
 });
 
 test('legacy cache entries regenerate immediately and are saved as v2', async (t) => {

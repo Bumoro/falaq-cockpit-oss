@@ -136,7 +136,7 @@ globalThis.CkTerminal = (() => {
     const c = card.chat || {}, ctx = card.context, actions = card.completedActions || [];
     const pct = ctx && Number.isFinite(ctx.pct) ? Math.round(ctx.pct * 100) : null;
     const rows = [['Mac', mac], ['Agent', [card.provider || c.provider || 'claude', card.model || c.model].filter(Boolean).join(' · ')], ['Folder', card.cwd || c.cwd || 'none'],
-      ['Memory used', pct === null ? 'not known' : pct + '%'], ['State', ckList.section(card) === 'needs' ? 'Needs you' : card._d || card.state || 'unknown']];
+      ['Context used', pct === null ? 'not known' : pct + '%'], ['State', ckList.section(card) === 'needs' ? 'Needs you' : card._d || card.state || 'unknown']];
     return `<div class="page-in narrow"><div class="list-rows">${rows.map(([k, v]) => `<div class="lr"><div>${esc(k)}<small>${esc(v)}</small></div></div>`).join('')}</div>`
       + `<div><h2>While you were away</h2><div class="list-rows">${actions.length ? actions.map(a => `<div class="lr"><div>${esc(a.name)}${a.label ? `<small>${esc(a.label)}</small>` : ''}</div></div>`).join('') : '<div class="lr"><div>No completed actions yet</div></div>'}</div></div>`
       + (c.name ? `<div><h2>Open it in Terminal on ${esc(mac)}</h2><div class="code"><header><span>Command</span><button type="button" data-copy>Copy</button></header><pre>tmux attach -t ${esc(c.name)}</pre></div></div>` : '') + '</div>';

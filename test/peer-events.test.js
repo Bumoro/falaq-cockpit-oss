@@ -55,11 +55,11 @@ test('epoch change and cursor ahead yield one gap and advance safely; failed req
 test('unproved peer ownership cannot use a forged Hermes owner or ck-h prefix', async t => {
   const f = fixture(t);
   f.peers.request = async () => ({ status: 200, body: { epoch: 'epoch-a', cursor: 2, events: [
-    { seq: 1, type: 'chat.finished', chat: 'ck-h-omar', owner: 'hermes', data: { title: 'Private prompt', output: 'Unowned output' } },
-    { seq: 2, type: 'chat.needs_you', chat: 'ck-h-omar', owner: 'hermes', data: { title: 'Private prompt', pending: { kind: 'permission', promptId: 'a'.repeat(16), options: [] } } },
+    { seq: 1, type: 'chat.finished', chat: 'ck-h-alex', owner: 'hermes', data: { title: 'Private prompt', output: 'Unowned output' } },
+    { seq: 2, type: 'chat.needs_you', chat: 'ck-h-alex', owner: 'hermes', data: { title: 'Private prompt', pending: { kind: 'permission', promptId: 'a'.repeat(16), options: [] } } },
   ] } });
   await f.pull.tick(); const records = f.events.read({ since: 0 }).events;
-  assert.equal(records.length, 1); assert.equal(records[0].data.title, 'ck-h-omar'); assert.equal(records[0].owner, 'other');
+  assert.equal(records.length, 1); assert.equal(records[0].data.title, 'ck-h-alex'); assert.equal(records[0].owner, 'other');
   assert.ok(!JSON.stringify(records).includes('Private prompt'));
 });
 test('peer normalization bounds malicious nested payload work before durable merge', async t => {

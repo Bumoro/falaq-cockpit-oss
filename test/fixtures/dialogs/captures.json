@@ -173,9 +173,9 @@
     "file": "ck-read291-real.txt",
     "name": "Read",
     "input": {
-      "file_path": "/private/tmp/ck-promptid-real-pvgGPM/A/home/client-os/read-normal.txt"
+      "file_path": "/private/tmp/ck-promptid-real-pvgGPM/A/home/acme-repo/read-normal.txt"
     },
     "source": "PreToolUse 2.1.291",
-    "command": "/private/tmp/ck-promptid-real-pvgGPM/A/home/client-os/read-normal.txt"
+    "command": "/private/tmp/ck-promptid-real-pvgGPM/A/home/acme-repo/read-normal.txt"
   }
 ]

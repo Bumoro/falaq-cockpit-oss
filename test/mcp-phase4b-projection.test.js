@@ -10,8 +10,8 @@ const { boundPending } = require('./fixtures/bound-pending');
 const decode = value => JSON.parse(value.content[0].text);
 function fixture({ hide = true, hashes = [], actorId = 'h', state = 'idle' } = {}) {
   const ownPrompt = 'First line\r\nsecond line  \n';
-  const turns = [{ role:'user', text: ownPrompt }, { role:'assistant', blocks:[{type:'text',text:'Done.'},{type:'tool',name:'Read',file_path:'/secret'},{type:'tool_result',text:'TOOL OUTPUT PRIVATE'}] }, {role:'user',text:'Omar private words'}];
-  const policy = { workspaces:{}, caps:{}, readMaxChars:8000, privacy:{hideOmarPrompts:hide} };
+  const turns = [{ role:'user', text: ownPrompt }, { role:'assistant', blocks:[{type:'text',text:'Done.'},{type:'tool',name:'Read',file_path:'/secret'},{type:'tool_result',text:'TOOL OUTPUT PRIVATE'}] }, {role:'user',text:'Alex private words'}];
+  const policy = { workspaces:{}, caps:{}, readMaxChars:8000, privacy:{hideOperatorPrompts:hide} };
   const adapters = { listChats:()=>[{name:'ck-h-own',createdBy:{scope:'hermes',id:actorId},alive:true,profile:'nondev'}], buildSessions:()=>[{chatName:'ck-h-own',state}], readTurns:()=>turns, pendingFor:()=>null, readUsage:()=>({}) };
   const ledger = {promptHashes:()=>hashes, owns:()=>false};
   return {turns,ownPrompt,adapters,policy,ledger,tools:createTools({policy,adapters,ledger})};
@@ -19,23 +19,23 @@ function fixture({ hide = true, hashes = [], actorId = 'h', state = 'idle' } = {
 test('owned chat privacy follows normalized ledger hashes across read/title/latest and hide switch',async()=>{
   const f=fixture({hashes:[promptHash('First line\nsecond line')]});
   const result=await f.tools.call('cockpit_read',{chat:'ck-h-own',last:10},{actorId:'h'});
-  assert.match(result.content[0].text,/First line/); assert.doesNotMatch(result.content[0].text,/Omar private words|TOOL OUTPUT PRIVATE|\/secret/);
+  assert.match(result.content[0].text,/First line/); assert.doesNotMatch(result.content[0].text,/Alex private words|TOOL OUTPUT PRIVATE|\/secret/);
   assert.match(result.content[0].text,/\[tool: Read\]/);
   const status=decode(await f.tools.call('cockpit_status',{chat:'ck-h-own'},{actorId:'h'}));
-  assert.equal(status.mine,true); assert.match(status.latestUserTurn,/Omar's prompt/); assert.match(status.title,/Omar's prompt/);
+  assert.equal(status.mine,true); assert.match(status.latestUserTurn,/the operator's prompt/); assert.match(status.title,/the operator's prompt/);
   const shown=fixture({hide:false});
-  assert.match((await shown.tools.call('cockpit_read',{chat:'ck-h-own',last:10})).content[0].text,/Omar private words/);
+  assert.match((await shown.tools.call('cockpit_read',{chat:'ck-h-own',last:10})).content[0].text,/Alex private words/);
   assert.doesNotMatch((await shown.tools.call('cockpit_read',{chat:'ck-h-own',last:10})).content[0].text,/TOOL OUTPUT PRIVATE/);
 });
 test('target projection privacy is query-owned, fail closed, unwrapped and independent of createdBy',async()=>{
   const f=fixture(); f.adapters.listChats=()=>[{name:'ck-h-own',alive:true,createdBy:{scope:'peer',id:'p'}}];
   const hidden=await projectPeer('ck-h-own',new URLSearchParams('view=read'),f.adapters);
-  assert.match(hidden.turns,/Omar's prompt/); assert.doesNotMatch(JSON.stringify(hidden),/Omar private words|First line|TOOL OUTPUT PRIVATE|UNTRUSTED_CHAT_OUTPUT|\/secret/);
+  assert.match(hidden.turns,/the operator's prompt/); assert.doesNotMatch(JSON.stringify(hidden),/Alex private words|First line|TOOL OUTPUT PRIVATE|UNTRUSTED_CHAT_OUTPUT|\/secret/);
   assert.equal(hidden.screen,undefined);
   const shown=await projectPeer('ck-h-own',new URLSearchParams('view=read&hide=0&owned=0'),f.adapters);
-  assert.match(shown.turns,/Omar private words/); assert.doesNotMatch(shown.turns,/TOOL OUTPUT PRIVATE/);
+  assert.match(shown.turns,/Alex private words/); assert.doesNotMatch(shown.turns,/TOOL OUTPUT PRIVATE/);
   const sent=await projectPeer('ck-h-own',new URLSearchParams('view=read&sent='+promptHash(f.ownPrompt)),f.adapters);
-  assert.match(sent.turns,/First line/); assert.doesNotMatch(sent.turns,/Omar private words/);
+  assert.match(sent.turns,/First line/); assert.doesNotMatch(sent.turns,/Alex private words/);
   for (const query of ['sent=no','sent='+Array(51).fill('0123456789abcdef').join(','),'view=screen','last=11','owned=yes','hide=false']) await assert.rejects(projectPeer('ck-h-own',new URLSearchParams(query),f.adapters),{statusCode:400});
 });
 test('native route promptId wins over strict joined hash and only served views remember it',async()=>{
@@ -193,12 +193,12 @@ test('local and remote served bindings stay internal across status, wait and lis
       promptId:promptId(native, {scope:'hermes'}),
       autonomous:{eligible:false,reason:'chat not in an allowlisted workspace'},
       kind:'permission',commandSource:'transcript',commandExact:true,
-      guidance:'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to Omar and wait.',
+      guidance:'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to the operator and wait.',
       command:wrap('Bash cat /tmp/example'),title:wrap(''),options:[{key:'1',label:wrap('Yes')},{key:'2',label:wrap('No')}],
     };
-    const compact = {id,title:wrap("[Omar's prompt, 18 chars]"),state:'needs_you',model:wrap(''),needsYou:pending,lastActivityAt:null,mine:true};
+    const compact = {id,title:wrap("[the operator's prompt, 18 chars]"),state:'needs_you',model:wrap(''),needsYou:pending,lastActivityAt:null,mine:true};
     const status = remote ? {id,state:'needs_you',pending,title:wrap(''),model:wrap(''),needsYou:pending}
-      : {...compact,profile:'nondev',latestUserTurn:wrap("[Omar's prompt, 18 chars]"),pending,pendingPrompt:false,promptUndelivered:false};
+      : {...compact,profile:'nondev',latestUserTurn:wrap("[the operator's prompt, 18 chars]"),pending,pendingPrompt:false,promptUndelivered:false};
     const expected = {cockpit_status:status,cockpit_wait:{state:'needs_you',done:true,pending},cockpit_list:[remote ? {...status,lastActivityAt:null,mine:false} : compact]};
     for (const name of ['cockpit_status','cockpit_wait','cockpit_list']) {
       const args = name === 'cockpit_list' ? (remote ? {host:'laptop'} : {host:'mini'}) : {chat:(remote?'laptop:':'')+'ck-h-own'};

@@ -12,13 +12,13 @@ test('registry delivery supersedes historical first-prompt failure without chang
   const chat = { name: 'ck-h-recovered', alive: true, firstPromptSentAt: 200, createdBy: { scope: 'hermes', id: 'h' } };
   const entries = [{ actorId: 'h', host: 'mini', chat: chat.name, kind: 'first_prompt', status: 'failed', ts: 100 }];
   const tools = createTools({
-    policy: { workspaces: {}, readMaxChars: 8000, privacy: { hideOmarPrompts: true } },
-    adapters: { listChats: () => [chat], buildSessions: () => [{ chatName: chat.name, state: 'idle' }], readTurns: () => [{ role: 'user', text: 'PRIVATE OMAR TEXT' }], pendingFor: () => null },
+    policy: { workspaces: {}, readMaxChars: 8000, privacy: { hideOperatorPrompts: true } },
+    adapters: { listChats: () => [chat], buildSessions: () => [{ chatName: chat.name, state: 'idle' }], readTurns: () => [{ role: 'user', text: 'PRIVATE OPERATOR TEXT' }], pendingFor: () => null },
     ledger: { entries: () => entries, promptHashes: () => [], owns: () => false },
   });
   const status = async () => JSON.parse((await tools.call('cockpit_status', { chat: chat.name }, { actorId: 'h' })).content[0].text);
   assert.equal((await status()).promptUndelivered, false);
-  assert.doesNotMatch(JSON.stringify(await status()), /PRIVATE OMAR TEXT/);
+  assert.doesNotMatch(JSON.stringify(await status()), /PRIVATE OPERATOR TEXT/);
   assert.equal(entries.length, 1);
   chat.firstPromptSentAt = 99;
   assert.equal((await status()).promptUndelivered, true, 'manual input before a later first-prompt failure is not recovery');

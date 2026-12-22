@@ -142,7 +142,7 @@ function classifyReadOnly(tool, { cwd, workspaceRoot, settingsRoot = workspaceRo
   const argv = tokenize(tool.input.command);
   if (!argv?.length) return no('shell syntax not allowed');
   const command = argv.shift();
-  if (command === 'rg') return no('rg requires Omar approval');
+  if (command === 'rg') return no('rg requires operator approval');
   const simple = { ls: '1aAlhtrSFdR', cat: 'n', head: '', tail: '', wc: 'lwcm', pwd: '', grep: 'nivclLrRwxEFhHsI' };
   if (!Object.hasOwn(simple, command)) return no('command not allowed');
   // Claude's embedded ugrep ignores GREP_OPTIONS/UGREP_OPTIONS and cwd .ugrep.

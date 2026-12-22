@@ -85,11 +85,11 @@ test('real pasted-text footer requires composer and retains status/dialog guards
 });
 
 test('configured statusLine rows above the mode footer stay idle (real 2.1.294 captures)', () => {
-  assert.equal(idleFooter(box('  Opus 5.5 │ omaralsumait\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents')), true);
-  assert.equal(idleFooter(box('  Opus 5.5 │ omaralsumait ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents')), true);
-  assert.equal(idleFooter(box('\x1b[2m  Opus 5.5 │ omaralsumait\x1b[0m\n\x1b[2m  ⏸ manual mode on · ? for shortcuts\x1b[0m\n')), true);
+  assert.equal(idleFooter(box('  Opus 5.5 │ alexoperator\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents')), true);
+  assert.equal(idleFooter(box('  Opus 5.5 │ alexoperator ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents')), true);
+  assert.equal(idleFooter(box('\x1b[2m  Opus 5.5 │ alexoperator\x1b[0m\n\x1b[2m  ⏸ manual mode on · ? for shortcuts\x1b[0m\n')), true);
   // The footer must still be the last row, and status rows stay bounded.
-  assert.equal(idleFooter(box('  ⏵⏵ auto mode on\n  Opus 5.5 │ omaralsumait')), false);
+  assert.equal(idleFooter(box('  ⏵⏵ auto mode on\n  Opus 5.5 │ alexoperator')), false);
   assert.equal(idleFooter(box('a\nb\nc\nd\n  ⏵⏵ auto mode on')), false);
   // Menus, confirmations, spinners and running hints are never status-line rows.
   for (const row of ['❯ 1. Yes', 'Do you want to proceed?', 'Allow this edit? (y/n)', 'Esc to cancel', '✻ Working…', 'esc to interrupt']) {
@@ -114,8 +114,8 @@ test('status-line and plugin-item acceptance is positive, not "anything unrecogn
     box('Opus 5.5 │ deploy [Y/n]\n  ⏵⏵ auto mode on'),
     box('Permission required │ Yes / No\n  ⏵⏵ auto mode on'),
     box('1. Yes │ 2. No\n  ⏵⏵ auto mode on'),
-    box('Opus 5.5 │ Yes / No │ omaralsumait\n  ⏵⏵ auto mode on'),
-    box('Opus 5.5 │ proceed with deploy │ omaralsumait\n  ⏵⏵ auto mode on'),
+    box('Opus 5.5 │ Yes / No │ alexoperator\n  ⏵⏵ auto mode on'),
+    box('Opus 5.5 │ proceed with deploy │ alexoperator\n  ⏵⏵ auto mode on'),
     box('  ⏵⏵ auto mode on · ↵ proceed'),
     box('  ⏵⏵ auto mode on · ⏳ processing'),
     box('  ⏵⏵ auto mode on · unknown'),
@@ -123,10 +123,10 @@ test('status-line and plugin-item acceptance is positive, not "anything unrecogn
     assert.equal(idleFooter(pane), false, pane);
     assert.equal(checkInput({actor:{scope:'hermes'},pending:{kind:'none'},state:'idle',pane}).error, 'busy', pane);
   }
-  for (const row of ['Opus 5.5 │ omaralsumait', 'Opus 5.5 │ falaq-cockpit ███░░░░░░░ 31%', 'Opus 5.5 ███░░░░░░░ 31% │ omaralsumait', 'Sonnet 5.5 │ Fixing idle footer │ falaq-cockpit ██░░░░░░░░ 20%', '⬆ /gsd:update │ Opus 5.5 │ omaralsumait │ last: /gsd:quick']) {
+  for (const row of ['Opus 5.5 │ alexoperator', 'Opus 5.5 │ falaq-cockpit ███░░░░░░░ 31%', 'Opus 5.5 ███░░░░░░░ 31% │ alexoperator', 'Sonnet 5.5 │ Fixing idle footer │ falaq-cockpit ██░░░░░░░░ 20%', '⬆ /gsd:update │ Opus 5.5 │ alexoperator │ last: /gsd:quick']) {
     assert.equal(idleFooter(box(row + '\n  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents')), true, row);
   }
-  const ok = box('  Opus 5.5 │ omaralsumait ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents');
+  const ok = box('  Opus 5.5 │ alexoperator ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents');
   assert.equal(checkInput({actor:{scope:'hermes'},pending:{kind:'none'},state:'idle',pane:ok}), null);
 });
 
@@ -140,7 +140,7 @@ test('malformed repeated mode-row items fail fast (no catastrophic backtracking)
 });
 
 test('statusLine footer never masks a spinner, dialog or running turn (PR #19 R3 follow-up)', () => {
-  const footer = '  Opus 5.5 │ omaralsumait ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents';
+  const footer = '  Opus 5.5 │ alexoperator ███░░░░░░░ 31%\n  ⏵⏵ auto mode on (shift+tab to cycle) · ⧉ ladder · ← for agents';
   for (const pane of [
     '✻ Working… (esc to interrupt)\n──────\n❯ \n──────\n' + footer,
     '⠋ Thinking…\n──────\n❯ \n──────\n' + footer,
@@ -165,7 +165,7 @@ test('whitespace-heavy footer rows are rejected quickly', () => {
 });
 
 test('background-shell counter in the mode row is idle chrome (real capture)', () => {
-  const footer = '  Opus 5.5 │ falaq-pixel-saas-backend ██░░░░░░░░ 25%\n';
+  const footer = '  Opus 5.5 │ example-app-backend ██░░░░░░░░ 25%\n';
   for (const item of ['1 shell', '2 shells', '12 shells']) assert.equal(idleFooter(box(footer + '  ⏵⏵ auto mode on · ' + item + ' · ← for agents')), true, item);
   for (const item of ['0 shells', '100 shells', '1 shell running', 'shell']) assert.equal(idleFooter(box(footer + '  ⏵⏵ auto mode on · ' + item + ' · ← for agents')), false, item);
 });
@@ -320,7 +320,7 @@ test('an agents footer never hides a running main thread, a dialog or another se
   assert.equal(idleFooter(agentsBox([])), false, 'a block names at least one agent');
   assert.equal(idleFooter(agentsBox(Array(60).fill(agentRow('x')))), false, 'bounded rows');
   assert.equal(idleFooter(agentsBox([agentRow('x'.repeat(600))])), false, 'bounded length');
-  assert.equal(idleFooter(agentsBox([agentRow('x')], { mode: '  ⏵⏵ auto mode on' })), false, 'the block belongs to the manage hint');
+  assert.equal(idleFooter(agentsBox([agentRow('x')], { mode: '  Opus 5.5 │ my-work' })), false, 'the block belongs to the mode row');
   assert.equal(idleFooter(agentsBox([agentRow('x')], { mode: '  ⏵⏵ auto mode on · ↓ to manage · working' })), false);
   const dialog = '────────────\n Bash command\n\n   rm x\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel · Tab to amend\n\n  ⏺ main\n' + agentRow('x') + '\n';
   assert.equal(idleFooter(dialog), false);
@@ -382,8 +382,8 @@ test('V18: a right-aligned notice on the mode row changes nothing for any agents
   const files = fs.readdirSync(path.join(__dirname, 'fixtures')).filter(f => /^agents-.*\.txt$/.test(f));
   assert.ok(files.length >= 7);
   for (const file of files) {
-    const rows = read(file).split('\n'), at = rows.findLastIndex(row => /mode on/.test(visibleRow(row))), plain = idleFooter(rows.join('\n'));
-    if (at < 0) { assert.match(file, /selected|viewed-list/); continue; }
+    const rows = read(file).split('\n'), at = rows.findLastIndex(row => /(?:mode|accept edits) on/.test(visibleRow(row))), plain = idleFooter(rows.join('\n'));
+    if (at < 0) { assert.match(file, /selected|viewed-list|paste/); continue; }
     for (const notice of notices) {
       const pane = rows.map((row, i) => (i === at ? row + '          ' + notice : row)).join('\n');
       assert.equal(idleFooter(pane), plain, file + ': ' + notice);
@@ -441,4 +441,29 @@ test('V37: a long agents list that ends in "N more" is read like a short one (re
   for (const [plain, more] of [['──────\n❯ x\n──────\n' + mode, '──────\n❯ ↓ 2 more\n──────\n' + mode], [box(mode), '  ↓ 2 more\n\n' + box(mode)], [dialog, dialog + '\n  ↓ 2 more\n'], [dialog, '  ↓ 2 more\n' + dialog]]) {
     assert.deepEqual(answers(more), answers(plain), more.slice(-80));
   }
+});
+
+test('W1: text in the box hides "↓ to manage"; the agents list under it is still a list (real 2.1.346 captures)', () => {
+  const fs = require('node:fs'), path = require('node:path'), { screenState } = require('../input-policy'), { promptIsBack, agentsListed, segment } = require('../pane-segments'), { inputDraft } = require('../chats');
+  const pane = name => fs.readFileSync(path.join(__dirname, 'fixtures', `agents-typed-${name}-v2.1.346.txt`), 'utf8');
+  for (const [name, draft] of Object.entries({ live: 'Reply with only the word PINEAPPLE.', short: 'Reply with only the word PINEAPPLE.', arabic: 'أرسل لي ملخص اليوم من فضلك', multi: 'First line\n  second line\n  third line', paste: '[Pasted text #1]', 'paste-lines': '[Pasted text #2 +29 lines]',
+    'paste-later': '[Pasted text #1]', many: 'Reply with only the word PINEAPPLE.', 'many-paste': '[Pasted text #1]', 'accept-edits': 'Reply with only the word PINEAPPLE.', 'accept-edits-arabic': 'أرسل لي ملخص اليوم من فضلك', tasks: 'hello there', 'accept-edits-tasks': 'hello there' })) {
+    const text = pane(name), policy = { pending: { kind: 'none' }, state: 'idle', pane: text };
+    assert.equal(idleFooter(text), true, name);
+    assert.deepEqual([screenState(text), agentsListed(text), inputDraft(text, 'claude')], ['idle', true, draft], name);
+    for (const actor of ['ui', { scope: 'peer' }]) assert.equal(checkInput({ ...policy, actor }), null, name);
+    if (!/paste(?!-later)/.test(name)) assert.equal(promptIsBack(text), true, name);
+    const footer = segment(text).footer.join('\n');
+    assert.doesNotMatch(footer, /general-purpose/, name);
+  }
+  for (const name of ['running', 'running-paste']) {
+    assert.deepEqual([idleFooter(pane(name)), screenState(pane(name)), agentsListed(pane(name))], [false, 'running', true], name);
+    assert.equal(checkInput({ actor: 'ui', pending: { kind: 'none' }, state: 'idle', pane: pane(name) }).error, 'busy', name);
+  }
+  const typed = footer => '──────\n❯ hello\n──────\n' + footer, list = '\n\n  ⏺ main\n  ◯ general-purpose  a  1s\n';
+  assert.equal(idleFooter(typed('  ⏸ manual mode on' + list)), true);
+  for (const row of ['Do you want to proceed?', ' ❯ 1. Yes', 'Esc to cancel', 'The agents are listed here', 'manual mode on is what you want', '  accept edits on the second file', 'paste again to expand the list', '  Opus 5.5 │ my-work', '  ⏸ manual mode on · esc to interrupt', '  ⏸ manual mode on · press enter']) {
+    assert.equal(idleFooter(typed(row + list)), false, row);
+  }
+  for (const row of ['Do you want to proceed?', 'The agents are listed here', 'manual mode on is what you want', 'paste again to expand the list']) assert.match(segment(typed(row + list)).footer.join('\n'), /general-purpose/, 'not a list: ' + row);
 });

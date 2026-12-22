@@ -19,7 +19,7 @@ async function fixture(t, { host = 'mini', peers = [], peerToken, initialPane = 
   fs.copyFileSync(path.join(__dirname, '..', 'nondev-profile.json'), path.join(dir, 'nondev-profile.json'));
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ alwaysOn: true, hostId: host, peers, peerPolicy: { workspaces: { cockpit: workspace }, approve: 'readonly' }, update: { check: false, auto: false }, notify: { enabled: false }, dispatch: { enabled: false } }));
   const policy = { workspaces: { test: { host: 'mini', path: workspace }, 'laptop:cockpit': { host: 'laptop', alias: 'cockpit' } }, defaults: { model: 'haiku', effort: 'low', profile: 'nondev' }, allowModels: ['haiku', 'claude-mini-only'], caps: { createsPerDay: 20, liveHermesChats: 20, weeklyUsageStopPct: 85, callsPerMinute: 200 }, readMaxChars: 8000,
-    approvals: { autonomous: 'readonly', omarReply: 'off' }, privacy: { hideOmarPrompts: true }, prompting: { omarDevChats: 'refuse' } };
+    approvals: { autonomous: 'readonly', operatorReply: 'off' }, privacy: { hideOperatorPrompts: true }, prompting: { operatorDevChats: 'refuse' } };
   const writePolicy = () => fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 }); writePolicy();
   const script = path.join(dir, 'tmux');
   fs.writeFileSync(script, '#!' + process.execPath + '\n' + `
@@ -105,7 +105,7 @@ function error(result, pattern) { assert.equal(result.error,true,JSON.stringify(
 test('two servers: questions relay through MCP locally and to laptop only with target opt-in', async t => {
   const { a, b } = await pair(t);
   const pane = fs.readFileSync(path.join(__dirname, 'fixtures/dialogs/ask-single-v2.1.304.txt'), 'utf8');
-  const name = 'ck-omar-question';
+  const name = 'ck-alex-question';
   for (const host of [a, b]) {
     const file = path.join(host.projects, 'question.jsonl');
     fs.writeFileSync(file, '');
@@ -121,7 +121,7 @@ test('two servers: questions relay through MCP locally and to laptop only with t
       tool_input: { questions: [{ question: 'Which fruit should the test pick?', multiSelect: false }] } });
     fs.writeFileSync(path.join(host.dir, 'panes', name), pane);
   }
-  a.policy.approvals.omarReply = 'questions'; a.writePolicy();
+  a.policy.approvals.operatorReply = 'questions'; a.writePolicy();
   await until(async () => (await http(a, '/api/fleet')).chats.some(row => row.host === 'laptop' && row.name === name), 'question chat reaches peer cache');
   const mutations = host => host.log().filter(args => ['send-keys', 'paste-buffer'].includes(args[0]));
   const status = async chat => {
@@ -132,10 +132,10 @@ test('two servers: questions relay through MCP locally and to laptop only with t
     assert.match(value.pending.title, /Which fruit/);
     assert.match(value.pending.options[0].label, /Mango/);
     for (const key of ['menuHash', 'questionBody', 'body', 'approvalBinding']) assert.equal(Object.hasOwn(value.pending, key), false);
-    return { chat, choice: '1', promptId: value.pending.promptId, basis: 'omar_reply' };
+    return { chat, choice: '1', promptId: value.pending.promptId, basis: 'operator_reply' };
   };
   const local = await status(name);
-  error(await a.call('cockpit_approve', { ...local, basis: 'autonomous' }), /questions require Omar reply/);
+  error(await a.call('cockpit_approve', { ...local, basis: 'autonomous' }), /questions require operator reply/);
   assert.equal(ok(await a.call('cockpit_approve', local)).status, 'sent');
   error(await a.call('cockpit_approve', local), /already answered/);
   assert.equal(mutations(a).length, 1); assert.equal(mutations(a)[0].at(-1), '1');
@@ -145,16 +145,16 @@ test('two servers: questions relay through MCP locally and to laptop only with t
   assert.equal(hidden.pending.kind, 'unparsed');
   assert.doesNotMatch(JSON.stringify(hidden.pending), /Which fruit|Mango/);
   assert.deepEqual(mutations(b), []);
-  b.policy.approvals.omarReply = 'questions'; b.writePolicy();
+  b.policy.approvals.operatorReply = 'questions'; b.writePolicy();
   const remote = await status('laptop:' + name);
   // Revoking target opt-in also refuses an already-served answer.
-  b.policy.approvals.omarReply = 'off'; b.writePolicy();
+  b.policy.approvals.operatorReply = 'off'; b.writePolicy();
   const revoked = await a.call('cockpit_approve', remote);
   assert.equal(revoked.error, true);
   assert.equal(revoked.value.error, 'prompt changed');
   assert.equal(revoked.value.pending.kind, 'unparsed');
   assert.deepEqual(mutations(b), []);
-  b.policy.approvals.omarReply = 'questions'; b.writePolicy();
+  b.policy.approvals.operatorReply = 'questions'; b.writePolicy();
   assert.equal(ok(await a.call('cockpit_approve', remote)).status, 'sent');
   error(await a.call('cockpit_approve', remote), /already answered/);
   assert.equal(mutations(b).length, 1); assert.equal(mutations(b)[0].at(-1), '1');
@@ -165,9 +165,9 @@ test('two servers: questions relay through MCP locally and to laptop only with t
       return !!row;
     }, 'question audit row written');
     assert.equal(row.scope, scope); assert.equal(row.actor.id, a.actor.id);
-    assert.equal(row.basis, 'omar_reply'); assert.equal(row.key, '1');
+    assert.equal(row.basis, 'operator_reply'); assert.equal(row.key, '1');
     assert.match(row.menuHash, /^[a-f0-9]{16}$/);
-    assert.equal(host.policy.prompting.omarDevChats, 'refuse');
+    assert.equal(host.policy.prompting.operatorDevChats, 'refuse');
   }
 });
 
@@ -228,19 +228,19 @@ test('two servers: laptop dev approval resides only on target; status and lifecy
 
 test('two servers: MCP projection hides tool output and mini UI prompt even with target privacy disabled', async t=>{
   const {a,b}=await pair(t);
-  b.policy.privacy.hideOmarPrompts=false;b.writePolicy();
-  const response=await fetch(a.base+'/api/peers/laptop/chats',{method:'POST',headers:{'x-cockpit-token':a.ui,'Content-Type':'application/json'},body:JSON.stringify({cwd:'cockpit',profile:'nondev',model:'haiku',prompt:'PRIVATE OMAR UI PROMPT',title:'UI forwarded chat'})});
+  b.policy.privacy.hideOperatorPrompts=false;b.writePolicy();
+  const response=await fetch(a.base+'/api/peers/laptop/chats',{method:'POST',headers:{'x-cockpit-token':a.ui,'Content-Type':'application/json'},body:JSON.stringify({cwd:'cockpit',profile:'nondev',model:'haiku',prompt:'PRIVATE OPERATOR UI PROMPT',title:'UI forwarded chat'})});
   const created=await response.json();assert.equal(response.status,201,JSON.stringify(created));
   const file=path.join(b.projects,created.name+'.jsonl');
-  await until(()=>fs.existsSync(file)&&fs.readFileSync(file,'utf8').includes('PRIVATE OMAR UI PROMPT'),'UI prompt delivered');
+  await until(()=>fs.existsSync(file)&&fs.readFileSync(file,'utf8').includes('PRIVATE OPERATOR UI PROMPT'),'UI prompt delivered');
   fs.appendFileSync(file,JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Public prose'},{type:'tool_use',id:'tool-private',name:'Bash',input:{command:'printf SECRET_COMMAND'}}]}})+'\n'+JSON.stringify({type:'user',message:{content:[{type:'tool_result',tool_use_id:'tool-private',content:'SECRET TOOL OUTPUT'}]}})+'\n');
   await until(async()=>(await http(a,'/api/fleet')).chats.some(row=>row.host==='laptop'&&row.name===created.name),'forwarded chat reaches cache');
   const read=await a.call('cockpit_read',{chat:'laptop:'+created.name});
   ok(read);
-  assert.match(read.value,/Public prose/);assert.match(read.value,/\[tool: Bash\]/);assert.match(read.value,/Omar's prompt/);
-  assert.doesNotMatch(read.value,/PRIVATE OMAR|SECRET_COMMAND|SECRET TOOL OUTPUT/);
+  assert.match(read.value,/Public prose/);assert.match(read.value,/\[tool: Bash\]/);assert.match(read.value,/the operator's prompt/);
+  assert.doesNotMatch(read.value,/PRIVATE OPERATOR|SECRET_COMMAND|SECRET TOOL OUTPUT/);
   const status=ok(await a.call('cockpit_status',{chat:'laptop:'+created.name}));
-  assert.doesNotMatch(JSON.stringify(status),/PRIVATE OMAR|SECRET_COMMAND|SECRET TOOL OUTPUT|screen/);
+  assert.doesNotMatch(JSON.stringify(status),/PRIVATE OPERATOR|SECRET_COMMAND|SECRET TOOL OUTPUT|screen/);
 });
 
 test('two servers: offline create queues, approve and reads refuse, restart delivers exactly once', async t=>{

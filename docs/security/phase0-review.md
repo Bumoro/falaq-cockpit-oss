@@ -1,6 +1,6 @@
 # Phase 0 security review
 
-This change implements the security floor and always-on behavior from the October 3, 2026 Hermes ↔ Cockpit handoff. It does not enable scoped access to existing chat/control routes. Deployment and live launchd installation remain Omar's review gate.
+This change implements the security floor and always-on behavior from the October 3, 2026 Hermes ↔ Cockpit handoff. It does not enable scoped access to existing chat/control routes. Deployment and live launchd installation remain the operator's review gate.
 
 ## Trust boundary
 
@@ -8,7 +8,7 @@ Tailscale Serve routes by TLS SNI and preserves the client-supplied Host, includ
 
 Remote bootstrap/read access requires an active paired-device cookie. Every remote UI-token route also requires that cookie, so revocation immediately blocks a cached UI token. Local requests retain token-only control. Scoped bearer credentials remain limited to `/api/whoami`. UI-token rotation replaces `.token` at mode 0600; all four UI pages refresh their token once and retry a rejected token request.
 
-See [pairing and Serve handover](../onboarding/PAIRING.md) for the deployment steps Omar/Claude must run. The Serve switch is required for any phone/tailnet access: after code deployment and before the switch, the ts.net URL returns the local-only 403 by design. Remove every Serve mapping to the primary listener.
+See [pairing and Serve handover](../onboarding/PAIRING.md) for the deployment steps the operator/Claude must run. The Serve switch is required for any phone/tailnet access: after code deployment and before the switch, the ts.net URL returns the local-only 403 by design. Remove every Serve mapping to the primary listener.
 
 ## Previously unauthenticated GET routes
 

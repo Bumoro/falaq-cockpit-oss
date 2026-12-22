@@ -7,7 +7,7 @@ const os = require('os');
 function setup() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ckcodex-'));
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'ckstate-'));
-  fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({ clientMap: { 'wave4a': 'Client-OS' } }));
+  fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({ clientMap: { 'feature-a': 'Example-App' } }));
   process.env.CK_CODEX_DIR = root;
   process.env.COCKPIT_DIR = state;
   delete require.cache[require.resolve('../codex.js')];
@@ -27,13 +27,13 @@ test('activeTasks lists a fresh rollout with meta + resolved client, sorted newe
   const { codex, root } = setup();
   const now = 1783520000000;
   writeRollout(root, '2026', '07', '08', 'rollout-fresh-1.jsonl',
-    { id: 'cx-1', cwd: '/Users/o/client-os-wt/wave4a', originator: 'Claude Code' }, now - 30 * 1000);
+    { id: 'cx-1', cwd: '/Users/o/example-app-wt/feature-a', originator: 'Claude Code' }, now - 30 * 1000);
   writeRollout(root, '2026', '07', '08', 'rollout-fresh-2.jsonl',
     { id: 'cx-2', cwd: '/Users/o/other', originator: 'Claude Code' }, now - 90 * 1000);
   const tasks = codex.activeTasks({ now, freshMs: 3 * 60 * 1000 });
   assert.equal(tasks.length, 2);
   assert.equal(tasks[0].id, 'cx-1', 'newest (most recently written) first');
-  assert.equal(tasks[0].client, 'Client-OS', 'cwd mapped to client via config.json');
+  assert.equal(tasks[0].client, 'Example-App', 'cwd mapped to client via config.json');
   assert.equal(tasks[1].id, 'cx-2');
 });
 
@@ -84,7 +84,7 @@ test('activeTasks parses a real-shaped meta line whose base_instructions overflo
   // a REAL rollout embeds the whole system prompt here — bigger than the read buffer
   const huge = 'system prompt '.repeat(4000); // ~56 KB
   const line = JSON.stringify({ timestamp: 't', type: 'session_meta', payload: {
-    id: 'cx-big', cwd: '/Users/o/wave4a', originator: 'Codex Desktop',
+    id: 'cx-big', cwd: '/Users/o/feature-a', originator: 'Codex Desktop',
     cli_version: '0.140.0', base_instructions: { text: huge },
   } });
   fs.writeFileSync(f, line + '\n{"type":"event"}\n');
@@ -92,7 +92,7 @@ test('activeTasks parses a real-shaped meta line whose base_instructions overflo
   const tasks = codex.activeTasks({ now, freshMs: 3 * 60 * 1000 });
   assert.equal(tasks.length, 1, 'the oversized meta line is still parsed, not dropped');
   assert.equal(tasks[0].id, 'cx-big');
-  assert.equal(tasks[0].client, 'Client-OS', 'cwd still resolves despite the overflow');
+  assert.equal(tasks[0].client, 'Example-App', 'cwd still resolves despite the overflow');
   assert.equal(tasks[0].originator, 'Codex Desktop');
 });
 
@@ -105,7 +105,7 @@ test('readMeta ignores session_meta on a LATER line — only the first record de
   // the fallback must anchor to line 1 and not mine ids from anywhere in the buffer.
   fs.writeFileSync(f,
     '{"type":"event","payload":{"id":"evt-1","cwd":"/x"}}\n' +
-    '{"type":"session_meta","payload":{"id":"cx-late","cwd":"/Users/o/wave4a","originator":"x"}}\n');
+    '{"type":"session_meta","payload":{"id":"cx-late","cwd":"/Users/o/feature-a","originator":"x"}}\n');
   fs.utimesSync(f, new Date(now - 1000), new Date(now - 1000));
   const tasks = codex.activeTasks({ now, freshMs: 3 * 60 * 1000 });
   assert.equal(tasks.length, 0, 'a non-meta first line is not a task, even if a later line is session_meta');

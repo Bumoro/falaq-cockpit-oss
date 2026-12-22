@@ -1,6 +1,6 @@
 # /live cards and chat panel
 
-Omar starts a chat from `/live`, sees it as a card, opens its side panel, and types straight into the live terminal.
+The operator starts a chat from `/live`, sees it as a card, opens its side panel, and types straight into the live terminal.
 
 ## Sub-features
 

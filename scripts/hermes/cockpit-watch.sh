@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # INSTALL ARTIFACT. Claude runs ON THE MINI after cockpit_events + skill patch deploy.
-# Not executed during Phase 5a. Target must be Omar's verified Telegram chat ID.
+# Not executed during Phase 5a. Target must be the operator's verified Telegram chat ID.
 set -euo pipefail
 export HERMES_HOME="${HERMES_HOME:-/Users/Shared/falaq/hermes}"
 : "${COCKPIT_DELIVERY_ADAPTER_READY:?Wire cockpit-watch-delivery.py to confirmed Telegram delivery and suppress duplicate auto-delivery first}"

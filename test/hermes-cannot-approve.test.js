@@ -15,7 +15,7 @@ const { createTools } = require('../mcp-tools');
 const { eventsExtraTool } = require('../mcp-events');
 const { FORWARD_ROUTES, SYSTEM_READ_ROUTES } = require('../peers');
 const root = path.join(__dirname, '..');
-for (const omarReply of ['off', 'questions']) test(`Hermes and peers cannot decide dev requests on either listener, including route variants (omarReply=${omarReply})`, async () => {
+for (const operatorReply of ['off', 'questions']) test(`Hermes and peers cannot decide dev requests on either listener, including route variants (operatorReply=${operatorReply})`, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-isolation-'));
   let proc;
   try {
@@ -27,7 +27,7 @@ for (const omarReply of ['off', 'questions']) test(`Hermes and peers cannot deci
     fs.mkdirSync(path.join(dir, 'workspace'));
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ alwaysOn: true, hostId: 'mini', allowedHosts: ['isolation.test.ts.net'], peerPolicy: { workspaces: { cockpit: path.join(dir, 'workspace') } }, update: { check: false, auto: false }, notify: { enabled: false }, dispatch: { enabled: false } }));
     const policy = JSON.parse(fs.readFileSync(path.join(process.env.CK_REPO_ROOT, 'hermes-policy.json.template')));
-    policy.approvals.omarReply = omarReply;
+    policy.approvals.operatorReply = operatorReply;
     policy.workspaces.cockpit.path = path.join(dir, 'workspace');
     fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 });
     const store = new TokenStore(dir), peer = store.mint('peer', 'fixture'), hermes = store.mint('hermes', 'fixture');
@@ -58,7 +58,7 @@ for (const omarReply of ['off', 'questions']) test(`Hermes and peers cannot deci
     const inputs = toolArguments(id);
     assert.deepEqual(definitions.map(tool => tool.name).sort(), Object.keys(inputs).sort());
     for (const remote of [false, true]) for (const definition of definitions) {
-      const variants = definition.name === 'cockpit_approve' ? ['autonomous', 'omar_reply'].map(basis => ({ ...inputs[definition.name], basis })) : [inputs[definition.name]];
+      const variants = definition.name === 'cockpit_approve' ? ['autonomous', 'operator_reply'].map(basis => ({ ...inputs[definition.name], basis })) : [inputs[definition.name]];
       for (const args of variants) {
         const response = await rpc('tools/call', { name: definition.name, arguments: args }, remote);
         assert.equal(response.error, undefined, JSON.stringify(response));
@@ -82,19 +82,19 @@ test('parsed peer route table contains no dev-approval POST route', () => {
   assert.ok(SYSTEM_READ_ROUTES.some(([method, route]) => method === 'GET' && route === '/api/events-hermes'));
   for (const [method, route] of rows) assert.ok(!(method === 'POST' && route.startsWith('/api/approvals')), method + ' ' + route);
 });
-for (const omarReply of ['off', 'questions']) test(`every Stage 2 MCP tool cannot call decide or decision HTTP routes (omarReply=${omarReply})`, async t => {
+for (const operatorReply of ['off', 'questions']) test(`every Stage 2 MCP tool cannot call decide or decision HTTP routes (operatorReply=${operatorReply})`, async t => {
   const calls = [], requests = [];
   t.mock.method(ApprovalsStore.prototype, 'decide', (...args) => { calls.push(args); throw new Error('unexpected decide'); });
   for (const transport of [http, https]) for (const method of ['request', 'get']) t.mock.method(transport, method, (...args) => { requests.push(args); throw new Error('unexpected HTTP'); });
   t.mock.method(global, 'fetch', (...args) => { requests.push(args); throw new Error('unexpected fetch'); });
   const id = '00000000-0000-4000-8000-000000000001';
   const policy = JSON.parse(fs.readFileSync(path.join(process.env.CK_REPO_ROOT, 'hermes-policy.json.template')));
-  policy.approvals.omarReply = omarReply;
+  policy.approvals.operatorReply = operatorReply;
   const tools = createTools({ policy, extraTools: [eventsExtraTool({ getEvents: () => null })], adapters: { listChats: () => [{ name: 'ck-h-fixture', createdBy: { scope: 'hermes', id: 'fixture' } }], buildSessions: () => [{ chatName: 'ck-h-fixture', state: 'idle' }], pendingFor: () => ({ kind: 'none' }), readTurns: () => [], readUsage: () => ({}) } });
   const args = toolArguments(id);
   assert.deepEqual(tools.list().map(x => x.name).sort(), Object.keys(args).sort());
   for (const tool of tools.list()) { assert.ok(tools.validate(tool.name, args[tool.name])); await tools.call(tool.name, args[tool.name], { actorId: 'fixture' }); }
-  await tools.call('cockpit_approve', { ...args.cockpit_approve, basis: 'omar_reply' }, { actorId: 'fixture' });
+  await tools.call('cockpit_approve', { ...args.cockpit_approve, basis: 'operator_reply' }, { actorId: 'fixture' });
   await assert.rejects(tools.call('cockpit_approve', { chat: id, choice: id }), { code: -32602 });
   assert.deepEqual(calls, []); assert.deepEqual(requests, []);
 });

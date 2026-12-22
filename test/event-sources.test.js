@@ -114,10 +114,10 @@ test('approval URL trusts validated public pairHost only; prompt is first line a
   }
   const f = fixture(t); f.source.sweep(); f.approvals.create({ title: 'Fallback\rHidden', cwd: 'fixture' }, { scope: 'hermes', id: 'hermes-fixture' }); f.source.markApprovalsDirty(); f.source.sweep(); assert.equal(f.emitted[0].data.prompt, 'Fallback');
 });
-test('4b onChange wakes next sweep without doing I/O inside listener; peer requests hide Omar prompts', t => {
+test('4b onChange wakes next sweep without doing I/O inside listener; peer requests hide operator prompts', t => {
   const f = fixture(t); f.source.sweep();
   const before = fs.readFileSync(f.source.file, 'utf8'), calls = f.calls;
-  const entry = f.approvals.create({ prompt: 'Omar private development instructions', cwd: 'fixture' }, { scope: 'peer', id: 'peer', label: 'mini' });
+  const entry = f.approvals.create({ prompt: 'Alex private development instructions', cwd: 'fixture' }, { scope: 'peer', id: 'peer', label: 'mini' });
   assert.equal(f.calls, calls);
   assert.equal(fs.readFileSync(f.source.file, 'utf8'), before);
   assert.equal(f.emitted.length, 0);
@@ -169,7 +169,7 @@ test('disabled startup is a silent baseline', t => {
 });
 test('approval prompt privacy uses the shared hot-reloaded switch', t => {
   const f = fixture(t); let hide = true;
-  f.source = new EventSources({ ...f.options, hideOmarPrompts: () => hide }); f.source.sweep();
+  f.source = new EventSources({ ...f.options, hideOperatorPrompts: () => hide }); f.source.sweep();
   hide = false;
   f.approvals.create({ prompt: 'Visible by policy\nSecond line', cwd: 'fixture' }, { scope: 'peer', id: 'peer' });
   f.source.sweep(); assert.equal(f.emitted[0].data.prompt, 'Visible by policy');

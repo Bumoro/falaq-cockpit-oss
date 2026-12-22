@@ -3,8 +3,10 @@
 (function () {
   'use strict';
   const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const VERB = { created: 'Created', edited: 'Edited', mentioned: 'Mentioned' };
-  const ICON = { created: '✎', edited: '✎', mentioned: '📎' };
+  const VERB = { created: 'Created', edited: 'Edited', mentioned: 'Mentioned', command: 'Made by a command', uploaded: 'Uploaded', artifact: 'Artifact' };
+  const ICON = { created: '✎', edited: '✎', mentioned: '📎', command: '⚙', uploaded: '⇪', artifact: '↗' };
+  const isLink = file => file.type === 'link' && /^https:\/\/claude\.ai\//.test(file.path);
+  const linkHTML = (file, cls, inner) => `<a class="${cls}" href="${esc(file.path)}" target="_blank" rel="noopener noreferrer" title="${esc(file.path)}" aria-label="Open ${esc(file.name)} in a new tab">${inner}</a>`;
   const REASON = { missing: 'No longer on disk', outside: 'Outside the folders Cockpit can show', offline: 'Not downloaded on this Mac' };
   // Same directives as chat-files.js HTML_CSP, minus `sandbox` (the iframe attribute supplies it).
   const HTML_CSP = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:";
@@ -50,19 +52,21 @@
       if (opts.onChange) opts.onChange(files);
       return true;
     }
+    let asked = 0;
     async function refresh() {
-      const url = opts.listUrl();
+      const url = opts.listUrl(), mine = ++asked;
       if (!url) return set([]);
       const response = await fetch(url, { headers: opts.headers() });
       if (!response.ok) throw new Error('Could not load files.');
       const list = await response.json();
-      // A reply for a chat the page has since left must not paint over the current one.
-      if (opts.listUrl() !== url) return false;
+      // Only the newest request paints: an older reply (or one for a chat the page has left) is dropped.
+      if (mine !== asked || opts.listUrl() !== url) return false;
       total = Number(response.headers.get('x-files-total')) || 0;
       return set(list);
     }
 
     function rowHTML(file) {
+      if (file.type === 'link') return isLink(file) ? linkHTML(file, 'ckf-row', `<span class="ckf-icon" aria-hidden="true">${ICON.artifact}</span><span class="ckf-row-text"><span class="ckf-name">${esc(file.name)}</span><span class="ckf-meta">Artifact · opens claude.ai</span></span>`) : '';
       const meta = file.exists ? [VERB[file.kind] || '', size(file.size), file.mtime ? age(file.mtime) : ''].filter(Boolean).join(' · ') : (REASON[file.reason] || 'Unavailable');
       return `<button class="ckf-row" type="button" data-ckf-path="${esc(file.path)}" title="${esc(file.path)}" aria-label="Open ${esc(file.name)}"><span class="ckf-icon" aria-hidden="true">${ICON[file.kind] || '•'}</span><span class="ckf-row-text"><span class="ckf-name">${esc(file.name)}</span><span class="ckf-meta">${esc(meta)}</span></span></button>`;
     }
@@ -71,7 +75,7 @@
       return files.map(rowHTML).join('') + (total ? `<div class="ckf-empty">Showing the newest ${files.length} of ${total} files.</div>` : '');
     }
     function cardsHTML(blockId) {
-      return (refs.get(blockId) || []).map(({ file, kind }) => `<button class="ckf-card${file.exists ? '' : ' ckf-off'}" type="button" data-ckf-path="${esc(file.path)}" title="${esc(file.path)}" aria-label="Open ${esc(file.name)}"><span class="ckf-icon" aria-hidden="true">${ICON[kind]}</span>${esc(VERB[kind])} <code>${esc(file.name)}</code></button>`).join('');
+      return (refs.get(blockId) || []).map(({ file, kind }) => file.type === 'link' ? (isLink(file) ? linkHTML(file, 'ckf-card', `<span class="ckf-icon" aria-hidden="true">${ICON.artifact}</span>Artifact <code>${esc(file.name)}</code>`) : '') : `<button class="ckf-card${file.exists ? '' : ' ckf-off'}" type="button" data-ckf-path="${esc(file.path)}" title="${esc(file.path)}" aria-label="Open ${esc(file.name)}"><span class="ckf-icon" aria-hidden="true">${ICON[kind]}</span>${esc(VERB[kind])} <code>${esc(file.name)}</code></button>`).join('');
     }
 
     function handleClick(event) {
@@ -129,6 +133,7 @@
       if (!file.exists) return message(REASON[file.reason] || 'This file is unavailable.');
       if (file.type === 'download') return message("Preview isn't available for this file type. Download it to open it.");
       message('Loading…');
+      if (file.type === 'video') return playVideo(file);
       try {
         const response = await fetch(opts.fileUrl(file, false), { headers: opts.headers() });
         if (current !== file) return;
@@ -141,6 +146,40 @@
         const blob = new Blob([await response.arrayBuffer()], { type });
         if (current !== file) return;
         await render(file, blob);
+      } catch (_) { if (current === file) message('Could not open this file.'); }
+    }
+    async function ticketUrl(file, download) {
+      const response = await fetch(opts.fileUrl(file, false).replace('/file?', '/ticket?'), { headers: opts.headers() });
+      if (!response.ok) throw new Error('ticket');
+      return opts.fileUrl(file, download) + '&t=' + encodeURIComponent((await response.json()).ticket);
+    }
+    async function playVideo(file) {
+      try {
+        const src = await ticketUrl(file, false);
+        if (current !== file) return;
+        const el = body(), video = document.createElement('video');
+        el.innerHTML = '';
+        el.className = 'ckf-body ckf-video';
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.title = file.name;
+        // A ticket lives 10 minutes: the first error fetches a fresh one and resumes where playback stopped.
+        let renewed = false;
+        video.addEventListener('error', async () => {
+          if (current !== file) return;
+          if (renewed) return message("This video can't play here. Download it to open it.");
+          renewed = true;
+          const at = video.currentTime, playing = !video.paused;
+          try {
+            const src = await ticketUrl(file, false);
+            if (current !== file || !video.isConnected) return;
+            video.src = src;
+            video.addEventListener('loadedmetadata', () => { video.currentTime = at; if (playing) video.play().catch(() => {}); }, { once: true });
+          } catch (_) { if (current === file) message("This video can't play here. Download it to open it."); }
+        });
+        video.src = src;
+        el.appendChild(video);
       } catch (_) { if (current === file) message('Could not open this file.'); }
     }
     async function render(file, blob) {
@@ -229,6 +268,12 @@
       if (!file || !file.exists) return;
       let url = '';
       try {
+        if (file.type === 'video') {
+          const a = document.createElement('a');
+          a.href = await ticketUrl(file, true); a.download = file.name || 'download';
+          document.body.appendChild(a); a.click(); a.remove();
+          return;
+        }
         const response = await fetch(opts.fileUrl(file, true), { headers: opts.headers() });
         if (!response.ok) {
           if (current === file) message(response.status === 413 ? 'Too large to download from here; open it on the Mac.' : 'Could not download this file.');

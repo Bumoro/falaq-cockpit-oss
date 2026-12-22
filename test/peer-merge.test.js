@@ -13,7 +13,7 @@ function fixture(t, extra = {}) {
 }
 const event = (seq, data = {}, extra = {}) => ({seq,type:'chat.needs_you',chat:'ck-h-private',owner:'other',data:{title:'private prompt text',pending:{promptId:'0123456789abcdef',kind:'permission',title:'/private',options:[{key:'1',label:'Yes /private/file'}]},...data},...extra});
 test('merge minimizes, reclips, preserves hashes, expands nested legacy digests and validates URL origin', t => {
-  const {e} = fixture(t,{hideOmarPrompts:false});
+  const {e} = fixture(t,{hideOperatorPrompts:false});
   const id = '11111111-1111-1111-1111-111111111111';
   e.mergePeer('laptop',{epoch:'epoch-1',cursor:4,events:[event(1), {seq:2,type:'digest',data:{events:[{type:'digest',data:{events:[event(0)]}}]}},event(3,{id,prompt:'a\nb',url:'https://evil.example/m#approval-'+id},{type:'approval.pending'}),event(4,{id,prompt:'ok',url:'https://laptop.example/m#approval-'+id},{type:'approval.pending'})]});
   const rows = e.read().events;
@@ -71,11 +71,11 @@ test('missing approval URL is omitted, peer approval prompt is hidden, invalid s
 
 test('peer approval minimization follows the mini privacy switch even for legacy targets', t => {
   let hide = true;
-  const {e}=fixture(t,{hideOmarPrompts:()=>hide});
-  const approval=seq=>({seq,type:'approval.pending',data:{id:'a',prompt:'Omar private prompt\rsecond line'}});
+  const {e}=fixture(t,{hideOperatorPrompts:()=>hide});
+  const approval=seq=>({seq,type:'approval.pending',data:{id:'a',prompt:'Alex private prompt\rsecond line'}});
   assert.equal(e.mergePeer('laptop',{epoch:'one',cursor:1,events:[approval(1)]})[0].data.prompt,'Dev approval requested');
   hide=false;
-  assert.equal(e.mergePeer('laptop',{epoch:'one',cursor:2,events:[approval(2)]})[0].data.prompt,'Omar private prompt');
+  assert.equal(e.mergePeer('laptop',{epoch:'one',cursor:2,events:[approval(2)]})[0].data.prompt,'Alex private prompt');
 });
 
 test('two full legacy digests expand independently and atomically advance the page cursor', t => {

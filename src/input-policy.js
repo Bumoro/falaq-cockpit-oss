@@ -37,7 +37,7 @@ function idleFooter(pane) {
   // A configured statusLine renders its own row between the composer and the
   // mode footer. Recognize the mini context line or the GSD statusline grammar:
   // [update notice │] MODEL[ meter] [│ task] │ DIR[ meter][ │ last: /cmd],
-  // e.g. "Opus 5.5 │ omaralsumait ███░░░░░░░ 31%".
+  // e.g. "Opus 5.5 │ alexoperator ███░░░░░░░ 31%".
   const statusLine = row => {
     if (row.length > 240) return false;
     // Mini's configured statusline-command.sh uses this exact context/usage grammar.
@@ -89,7 +89,7 @@ function checkInput({ actor, queue, pending, state, pane, provider = 'claude', s
     return state === 'idle' && codexIdleFooter(pane) ? null : { error: 'busy', state };
   }
   if (pending.kind !== 'none') return { error: 'approval pending', pending };
-  // Compatibility with PR #7 (https://github.com/Bumoro/falaq-cockpit/pull/7):
+  // Compatibility with upstream PR #7:
   // it leaves idle_prompt notifications in idle.
   // Until then, accept only the exact idle notice, with a fresh no-dialog result.
   const notice = session.needsYou;

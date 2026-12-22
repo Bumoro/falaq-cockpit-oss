@@ -40,7 +40,7 @@ test('activity shape uses ledger counts, live ownership and metadata-only pendin
   const data = JSON.parse(JSON.stringify(h.hermesActivity()));
   assert.equal(data.todayCreates, 3); assert.equal(data.configured,true);
   assert.deepEqual(data.liveChats,[{id:'mini:ck-h-owned',state:'idle'}]);
-  assert.deepEqual(data.policy,{autonomous:'readonly',omarReply:'off',hideOmarPrompts:true,omarDevChats:'refuse',createsPerDay:10,liveHermesChats:4,weeklyUsageStopPct:85});
+  assert.deepEqual(data.policy,{autonomous:'readonly',operatorReply:'off',hideOperatorPrompts:true,operatorDevChats:'refuse',createsPerDay:10,liveHermesChats:4,weeklyUsageStopPct:85});
   assert.deepEqual(data.approvals,[{id:'one',status:'pending',requestedBy:{scope:'hermes',id:'h'}}]);
   assert.ok(!JSON.stringify(data).includes('SECRET')); assert.deepEqual(data.queue,[{id:'q1',host:'laptop',status:'pending',age:42,requestedBy:{scope:'hermes',id:'h'}}]);
 });

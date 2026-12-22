@@ -1,7 +1,7 @@
 
  ▐▛███▛█   Claude Code v2.1.291
 ▝▜██████▀  Haiku 4.5 · Claude API
- ▝▝   ▝▝   ~/client-os
+ ▝▝   ▝▝   ~/acme-repo
 
   Get to finished work sooner with Opus 5.5. Switch anytime with /model.
 

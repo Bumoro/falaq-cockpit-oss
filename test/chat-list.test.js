@@ -27,8 +27,8 @@ test('a leftover session of a closed Cockpit chat is no card; one with a live pa
 test('titles: purpose, then chat title, then a name that says which agent and where', () => {
   assert.equal(ckList.title({ purposeTitle: 'Purpose', chat: { title: 'Typed' } }), 'Purpose');
   assert.equal(ckList.title({ chat: { title: 'Typed' } }), 'Typed');
-  assert.equal(ckList.title({ host: 'mini', cwd: '/Users/omar' }), 'Claude session · mini');
-  assert.equal(ckList.title({ provider: 'codex', host: 'mini', cwd: '/Users/omar/shop/' }), 'Codex session · shop');
+  assert.equal(ckList.title({ host: 'mini', cwd: '/Users/alex' }), 'Claude session · mini');
+  assert.equal(ckList.title({ provider: 'codex', host: 'mini', cwd: '/Users/alex/shop/' }), 'Codex session · shop');
   assert.equal(ckList.title({}), 'Claude session · this Mac');
   const [card] = ckList.build({ hosts: [{ alias: 'mini' }], sessions: [{ host: 'mini', sessionId: 's', state: 'idle' }] });
   assert.equal(ckList.title({ ...card, host: null }), 'Claude session · mini', 'the thread keeps the list name');

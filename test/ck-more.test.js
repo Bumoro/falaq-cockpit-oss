@@ -72,3 +72,21 @@ test('a More action runs once while it is in flight', async () => {
   await page.release();
   await Promise.all([first, second]);
 });
+
+test('the Developer view switch repaints at once without waiting for the More reads', async () => {
+  let release;
+  const slow = new Promise(r => { release = r; });
+  const page = ckPage({ respond: url => local[url] || {} });
+  await page.ctx.CkMore.load();
+  const realFetch = page.ctx.fetch;
+  page.ctx.fetch = (url, options) => (url === '/api/usage' ? slow.then(() => realFetch(url, options)) : realFetch(url, options));
+  const el = { dataset: { more: 'dev' }, getAttribute: () => 'false', closest: () => null };
+  const result = await Promise.race([page.ctx.CkMore.act(el), new Promise(r => setTimeout(() => r('timed out'), 500))]);
+  assert.equal(result, 'prefs', 'act returns before the slow read');
+  assert.equal(page.ctx.CkMore.dev(), true);
+  assert.match(page.ctx.CkMore.html(ctx), /<h2>Queue<\/h2>[^]*<h2>Automation<\/h2>/);
+  assert.equal(await page.ctx.CkMore.act(el), 'prefs');
+  assert.equal(page.ctx.CkMore.dev(), false);
+  assert.doesNotMatch(page.ctx.CkMore.html(ctx), /<h2>(Queue|Automation)<\/h2>/);
+  release();
+});

@@ -253,7 +253,7 @@ class AuditLog {
     const validMenu = typeof menuHash === 'string' && /^[a-f0-9]{16}$/.test(menuHash) &&
       typeof key === 'string' && /^[1-9]$/.test(key);
     const menu = ['menu-key', 'menu-key-intent'].includes(kind) && validMenu ? { kind, menuHash, key } : {};
-    const question = kind === 'hermes-question' && validMenu && basis === 'omar_reply' &&
+    const question = kind === 'hermes-question' && validMenu && basis === 'operator_reply' &&
       ['hermes', 'peer'].includes(scope) && actor?.scope === 'hermes' &&
       typeof actor.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(actor.id)
       ? { kind, menuHash, key, basis, actor: { scope: 'hermes', id: actor.id } } : {};
@@ -268,7 +268,7 @@ class AuditLog {
     return this.enqueue({ ts: new Date(this.now()).toISOString(), scope: 'hermes', actorId: safeActor, tool: safeTool,
       ...(safeChat ? { chat: safeChat } : {}),
       ...(safeTool === 'cockpit_auto_restart' && typeof reason === 'string' ? { reason: reason.slice(0, 240) } : {}), ...(['mini', 'laptop'].includes(host) ? { host } : {}),
-      ...(safeTool === 'cockpit_approve' && ['autonomous', 'omar_reply'].includes(basis) ? { basis } : {}),
+      ...(safeTool === 'cockpit_approve' && ['autonomous', 'operator_reply'].includes(basis) ? { basis } : {}),
       ...(safeTool === 'cockpit_approve' && typeof choice === 'string' && /^[1-9]$/.test(choice) ? { choice } : {}),
       status: ['ok', 'error', 'rate_limited', 'invalid', 'aborted'].includes(status) ? status : 'error',
       ms: Number.isFinite(ms) && ms >= 0 ? Math.round(ms) : 0 });

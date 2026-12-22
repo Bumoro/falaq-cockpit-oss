@@ -168,7 +168,7 @@ Claude Code 2.1.341, 2026-12-10 (cockpit step 1 fix-ups): `*-v2.1.341.txt` are
 `capture-pane -p -e` frames, 220x200, Haiku 5.5, private tmux socket, scratch
 working folders. Trailing blanks were trimmed and the scratch path normalized to
 `/private/tmp/ck-probe` (home folder: `/Users/u`). `trust-home-v2.1.341.txt` came
-from Omar's laptop (home folder, adds the session-only note); `trust-v2.1.341.txt`
+from the operator's laptop (home folder, adds the session-only note); `trust-v2.1.341.txt`
 and `trust-yes-v2.1.341.txt` are a never-trusted folder before and after one
 Down. The permission and question frames ran with `--setting-sources project
 --permission-mode default`. 2.1.341 lower-cases every footer, reorders the

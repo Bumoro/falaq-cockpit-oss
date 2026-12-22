@@ -188,7 +188,7 @@ test('prompt binding rejects changed menus and suppresses double approval during
   await new Promise(r => setTimeout(r, 1250));
   const visible = (await request(remote, '/api/sessions', { token: actor })).data.find(s => s.chatName === 'ck-human');
   assert.equal(visible.pending.promptId, idA);
-  fs.writeFileSync(prompt, "────────────────────────\nRun rm -rf ~/client-os?\n❯ 1. Yes\n  2. Yes, don't ask\n  3. No\nPress enter to continue\n");
+  fs.writeFileSync(prompt, "────────────────────────\nRun rm -rf ~/example-app?\n❯ 1. Yes\n  2. Yes, don't ask\n  3. No\nPress enter to continue\n");
   const idB = currentPromptId();
   const before = fs.readFileSync(log, 'utf8');
   const changed = await request(remote, '/api/chats/ck-human/approve', { token: actor, method: 'POST', body: { choice: '1', promptId: idA } });
@@ -459,7 +459,7 @@ test('peer target projection exposes prose and tool names but hides prompt and t
   const transcript = path.join(dir, 'projects', 'projection-transcript.jsonl');
   const row = (type, content) => JSON.stringify({ type, message: { role: type, content } });
   fs.writeFileSync(transcript, [
-    row('user', 'OMAR_PRIVATE_PROMPT'),
+    row('user', 'OPERATOR_PRIVATE_PROMPT'),
     row('assistant', [
       { type: 'text', text: 'Visible assistant prose.' },
       { type: 'thinking', thinking: 'PRIVATE_THINKING' },
@@ -475,8 +475,8 @@ test('peer target projection exposes prose and tool names but hides prompt and t
       assert.equal(result.status, 200, JSON.stringify(result.data));
       assert.match(result.data.turns, /Visible assistant prose\./);
       assert.match(result.data.turns, /\[tool: Bash\]/);
-      assert.match(result.data.turns, /Omar's prompt/);
-      assert.doesNotMatch(JSON.stringify(result.data), /OMAR_PRIVATE_PROMPT|PRIVATE_THINKING|PRIVATE_COMMAND|PRIVATE_DESCRIPTION|PRIVATE_TOOL_OUTPUT/);
+      assert.match(result.data.turns, /the operator's prompt/);
+      assert.doesNotMatch(JSON.stringify(result.data), /OPERATOR_PRIVATE_PROMPT|PRIVATE_THINKING|PRIVATE_COMMAND|PRIVATE_DESCRIPTION|PRIVATE_TOOL_OUTPUT/);
       for (const raw of ['screen', 'cursor', 'transcript', 'messages']) assert.equal(result.data[raw], undefined);
     }
   } finally { idle(); fs.rmSync(transcript, { force: true }); }

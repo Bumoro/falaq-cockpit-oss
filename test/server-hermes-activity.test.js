@@ -43,6 +43,6 @@ test('activity configured shape exposes strict switches and excludes prompt data
   fs.appendFileSync(path.join(dir,'audit.jsonl'),JSON.stringify({scope:'hermes',ts:new Date().toISOString(),tool:'cockpit_say',status:'ok',ms:1,prompt:'SECRET',output:'SECRET'})+'\n');
   const result=await get({'x-cockpit-token':ui});assert.equal(result.status,200);assert.equal(result.body.configured,true);
   assert.deepEqual(Object.keys(result.body).sort(),['approvals','calls','configured','liveChats','policy','queue','todayCreates','weeklyUsagePct']);
-  assert.equal(result.body.policy.autonomous,'readonly');assert.equal(result.body.policy.omarReply,'off');assert.equal(result.body.policy.hideOmarPrompts,true);assert.equal(result.body.policy.omarDevChats,'refuse');
+  assert.equal(result.body.policy.autonomous,'readonly');assert.equal(result.body.policy.operatorReply,'off');assert.equal(result.body.policy.hideOperatorPrompts,true);assert.equal(result.body.policy.operatorDevChats,'refuse');
   assert.ok(!JSON.stringify(result.body).includes('SECRET'));assert.equal(result.body.calls.at(-1).tool,'cockpit_say');
 });

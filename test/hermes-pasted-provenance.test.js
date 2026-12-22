@@ -18,7 +18,7 @@ test('Claude full pasted-content envelope matches the initial Hermes prompt on p
   for (const id of ['3078', '49e9']) {
     const result = await project(wrap(request, id));
     assert.match(result.turns, /Exact original task:/);
-    assert.doesNotMatch(result.turns, /Omar's prompt/);
+    assert.doesNotMatch(result.turns, /the operator's prompt/);
     assert.equal(promptHash(wrap(request, id), { transcript: true }), promptHash(request));
   }
   // Persisted request hashes and literal wrapper prompts retain their existing meaning.
@@ -39,7 +39,7 @@ test('pasted-content normalization preserves payload newlines and requires exact
   for (const text of malformed) {
     assert.notEqual(promptHash(text, { transcript: true }), promptHash(request));
     const result = await project(text);
-    assert.match(result.turns, /Omar's prompt/);
+    assert.match(result.turns, /the operator's prompt/);
     assert.doesNotMatch(result.turns, /Exact original task:/);
   }
 });

@@ -8,7 +8,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const { freePort, waitForServer, stopServer } = require('./_server-helper');
 const ROOT = path.join(__dirname, '..');
 const { parsePrompt, promptId } = require('../prompt-reader');
-const WRAPPED_MENU = '────────────────────────\n Bash command\n npm test\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don’t ask again for: npm test\n     commands in /Users/omar/x.js\n  3. No\n';
+const WRAPPED_MENU = '────────────────────────\n Bash command\n npm test\nDo you want to proceed?\n❯ 1. Yes\n  2. Yes, and don’t ask again for: npm test\n     commands in /Users/alex/x.js\n  3. No\n';
 
 test('local server observes hooks, prompt failure and transcript completion without a UI poll', async t => {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-events-server-'));

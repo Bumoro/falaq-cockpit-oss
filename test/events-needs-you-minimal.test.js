@@ -17,7 +17,7 @@ test('notify validates every field and unknown keys', () => {
 });
 test('needs-you drops command-bearing title and shortens every unsafe label delimiter without changing hash', t => {
   const e = fixture(t);
-  const pending = { title: 'Run `npm test` in /Users/omar/x.js?', options: ['`', '/', '~', '\\', '\n', '"'].map((x,i) => ({key:String(i+1),label:'Yes '+x+'npm test /Users/omar/x.js'})) };
+  const pending = { title: 'Run `npm test` in /Users/alex/x.js?', options: ['`', '/', '~', '\\', '\n', '"'].map((x,i) => ({key:String(i+1),label:'Yes '+x+'npm test /Users/alex/x.js'})) };
   const event = e.emit('chat.needs_you', {owner:'hermes',chat:'ck-h-one', data:{pending,notificationType:'permission_prompt'}});
   assert.equal(event.data.pending.promptId, promptId(pending));
   assert.equal(event.data.pending.kind, 'permission');
@@ -35,7 +35,7 @@ test('registry ownership overrides deceptive names, privacy switch and peer-sour
     assert.ok(!JSON.stringify(event).includes(session.purposeTitle));
     e.observe([{...session,state:'ended'}],[chat]); assert.equal(e.latestSeq(),2);
     assert.equal(e.read().events[1].type,'chat.cleared');
-    const visible = fixture(t,{hideOmarPrompts:false}); visible.observe([]); visible.observe([session],[chat]);
+    const visible = fixture(t,{hideOperatorPrompts:false}); visible.observe([]); visible.observe([session],[chat]);
     assert.equal(visible.read().events[0].data.title,session.purposeTitle);
     const quiet = fixture(t,{policy:{quietHours:{tz:'UTC',from:'00:00',to:'23:59'}},now:()=>Date.parse('2026-10-04T12:00Z')}); quiet.observe([]); quiet.observe([session],[chat]); assert.equal(quiet.latestSeq(),0);
   }

@@ -5,7 +5,7 @@ const { isEligible } = require('../dispatch/eligibility.js');
 const base = () => ({
   id: 't1', title: 'Fix checkout bug', status: 'active',
   tags: ['auto:eligible'], blockedBy: [], owner: null,
-  repo: 'Bumoro/client-os', cwd: '/Users/o/client-os', hasPlan: true,
+  repo: 'acme/example-app', cwd: '/Users/o/example-app', hasPlan: true,
 });
 const ctx = (over = {}) => ({ runningCwds: new Set(), runningCount: 0, config: { concurrency: 1 }, ...over });
 
@@ -13,11 +13,11 @@ test('happy path is eligible', () => {
   assert.deepStrictEqual(isEligible(base(), ctx()), { ok: true, reason: 'eligible' });
 });
 test('GATE title is vetoed FIRST, even if otherwise eligible', () => {
-  const t = base(); t.title = '🔒 GATE: paste the secret';
+  const t = base(); t.title = '\u{1F512} GATE: paste the secret';
   assert.strictEqual(isEligible(t, ctx()).reason, 'gate-veto');
 });
 test('GATE veto beats a missing tag (checked first)', () => {
-  const t = base(); t.title = '🔒 GATE: x'; t.tags = [];
+  const t = base(); t.title = '\u{1F512} GATE: x'; t.tags = [];
   assert.strictEqual(isEligible(t, ctx()).reason, 'gate-veto');
 });
 test('untagged task is skipped', () => {

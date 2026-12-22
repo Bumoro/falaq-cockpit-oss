@@ -451,7 +451,7 @@ for (const page of ['live', 'mobile']) {
     ctx.fetch=async()=>({ok:false,status:504,json:async()=>({})});
     await assert.rejects(run("fleetMutation('laptop','same','wrap',{})"), /Not sure it was delivered/);
     assert.doesNotMatch(block, /forceAppend|\/keys|\/upload/);
-    // Omar 2026-12-04: the phone keypad sends /term, to this device's own chats only.
+    // The operator, 2026-12-04: the phone keypad sends /term, to this device's own chats only.
     assert.deepEqual([...block.matchAll(/\/term/g)].length, page === 'mobile' ? 1 : 0);
     if (page === 'mobile') { assert.match(block, /'\/api\/chats\/'\+encodeURIComponent\(item\.name\)\+'\/term'/); assert.match(block, /\$\{card\.host\|\|row\.viewOnly\?'':fleetKeypadHtml\(\)\}/); }
     // Only the local reader may ask its own server to queue; peers get queueOnBusy.
@@ -502,11 +502,11 @@ for (const page of ['live', 'mobile']) {
     for (const view of ['screen', 'messages']) {
       test(`mobile: ${view} reader cleans peer text and shows chat identity and activity`, async () => {
         const { run, element, pending, action } = panelHarness();
-        run("a.chat.title='What Omar typed <today>';a.lastActivityAt=Date.now()-180000");
+        run("a.chat.title='What Alex typed <today>';a.lastActivityAt=Date.now()-180000");
         const read = run('fleetRead(a)');
         pending[0].resolve({ ok: true, text: async () => '\x1b[32m⏺ ready\x1b[0m' });
         await read;
-        assert.match(element('fleetPanel').innerHTML, /What Omar typed &lt;today&gt;/);
+        assert.match(element('fleetPanel').innerHTML, /What Alex typed &lt;today&gt;/);
         assert.match(element('fleetPanel').innerHTML, /active 3m ago/);
         if (view === 'messages') {
           const messages = action('messages');

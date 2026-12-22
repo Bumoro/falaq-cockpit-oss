@@ -474,7 +474,7 @@ function renderHermesActivity(data){
   const panel=document.getElementById('hermesPanel');panel.hidden=!data.configured;
   if(panel.hidden)return;
   const policy=data.policy||{};
-  document.getElementById('hermesPolicy').textContent='Autonomous approvals: '+policy.autonomous+' · Omar reply relay: '+(policy.omarReply==='questions'?'questions only':policy.omarReply)+' · Omar’s prompts: '+(policy.hideOmarPrompts?'hidden':'visible')+' · Omar’s dev chats: '+policy.omarDevChats;
+  document.getElementById('hermesPolicy').textContent='Autonomous approvals: '+policy.autonomous+' · operator reply relay: '+(policy.operatorReply==='questions'?'questions only':policy.operatorReply)+' · the operator’s prompts: '+(policy.hideOperatorPrompts?'hidden':'visible')+' · the operator’s dev chats: '+policy.operatorDevChats;
   document.getElementById('hermesCounts').textContent='Creates today: '+data.todayCreates+' / '+policy.createsPerDay+' · Live chats: '+(data.liveChats||[]).length+' / '+policy.liveHermesChats+' · Weekly usage: '+(data.weeklyUsagePct===null?'unknown':Math.round(data.weeklyUsagePct)+'%')+' (stop at '+policy.weeklyUsageStopPct+'%)';
   function rows(id,items,describe,approvalLink){
     const list=document.getElementById(id);list.textContent='';
@@ -671,7 +671,7 @@ function renderDuplicates(data,sessions){
   banner.classList.add('show');
 }
 function renderNeedsStrip(sessions,tasks){
-  const waiting=(sessions||[]).filter(s=>s.state==='needs_you'), waitingIds=new Set(waiting.map(s=>s.sessionId)), gates=(tasks||[]).filter(t=>['live','stale'].includes(t.displayState)&&!waitingIds.has(t.sessionId)&&/^\s*🔒\s*GATE\s*:/i.test(t.task||''));
+  const waiting=(sessions||[]).filter(s=>s.state==='needs_you'), waitingIds=new Set(waiting.map(s=>s.sessionId)), gates=(tasks||[]).filter(t=>['live','stale'].includes(t.displayState)&&!waitingIds.has(t.sessionId)&&/^\s*\u{1F512}\s*GATE\s*:/iu.test(t.task||''));
   const total=waiting.length+gates.length, el=document.getElementById('needsStrip');
   if(!total){el.classList.remove('show');el.innerHTML='';return;}
   const labels=[...waiting.map(s=>s.purposeTitle||s.client||'waiting session'),...gates.map(t=>t.task)];

@@ -431,6 +431,7 @@ test('V26: a menu or confirmation row under the input box means the question is 
   }
   // Every captured screen that showed the main thread's own input box before, and no other.
   const back = [
+    ...['live', 'short', 'arabic', 'multi', 'paste-later', 'many', 'accept-edits', 'accept-edits-arabic', 'tasks', 'accept-edits-tasks', 'running'].map(name => `agents-typed-${name}-v2.1.346`),
     'accept-edits-v2.1.346', 'accept-edits-agents-v2.1.346', 'accept-edits-running-v2.1.346', 'plan-mode-v2.1.346',
     'agents-many-waiting-v2.1.346', 'agents-many-back-v2.1.346', 'agents-many-narrow-v2.1.346', 'agents-many-running-v2.1.346',
     'agents-finished-v2.1.346', 'agents-footer-v2.1.346', 'agents-mixed-v2.1.346',

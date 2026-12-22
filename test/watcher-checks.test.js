@@ -9,7 +9,7 @@ function withStubs(ghOut, gmailOut) {
   fs.writeFileSync(gm, `#!/bin/bash\ncat <<'EOF'\n${gmailOut}\nEOF\n`); fs.chmodSync(gm, 0o755);
   fs.writeFileSync(path.join(dir, 'watcher-config.json'), JSON.stringify({
     ci: { repos: ['owner/repo'] }, deploySha: { enabled: false },
-    email: { 'meta-bm': { account: 'omar', query: 'from:meta subject:verification' } },
+    email: { 'meta-bm': { account: 'alex', query: 'from:meta subject:verification' } },
   }));
   process.env.COCKPIT_DIR = dir; process.env.CK_GH_CMD = gh; process.env.CK_GMAILX_CMD = gm;
   process.env.CK_WATCHER_CONFIG = path.join(dir, 'watcher-config.json');

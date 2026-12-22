@@ -4,7 +4,7 @@ The local UI runs at `http://localhost:3847/live`. Remote traffic must enter the
 
 In `config.json`, set `allowedHosts` to the approved tailnet hostname(s). `remotePort` defaults to 3848; `CK_REMOTE_PORT` overrides it, and 0 disables the remote listener. Set `pairHost` to this machine's tailnet hostname if the allowlist contains both laptop and mini names. Without `pairHost`, pairing uses the first non-loopback allowed host. A remote bind error is logged while the local UI stays available.
 
-## Deploy notes — Omar/Claude run after review
+## Deploy notes — the operator/Claude run after review
 
 1. Stop any pre-PR Cockpit before first launchd installation. A pre-PR process lacks `X-Cockpit-Pid`; a launchd bind loser treats it as unknown and retries until it exits. Install the approved code and follow [always-on setup](../always-on.md).
 2. **Required for phone/tailnet access:** confirm that both listeners are running, then switch Serve to the remote listener. After code deployment and before this switch, the ts.net URL returns HTTP 403 with “This port is local-only” by design. It stays blocked if this step is missed or Serve is reverted:

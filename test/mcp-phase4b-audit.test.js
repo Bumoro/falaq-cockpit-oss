@@ -12,7 +12,7 @@ test('extended tool names and approval basis/key have bounded audit metadata', a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-4b-audit-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const audit = new AuditLog(dir);
-  await audit.appendTool({ tool: 'cockpit_extension', status: 'ok', basis: 'omar_reply', choice: 'PRIVATE LABEL' });
+  await audit.appendTool({ tool: 'cockpit_extension', status: 'ok', basis: 'operator_reply', choice: 'PRIVATE LABEL' });
   await audit.appendTool({ tool: 'cockpit_approve', status: 'ok', basis: 'autonomous', choice: '1' });
   await audit.appendTool({ tool: 'cockpit_approve', status: 'error', basis: 'PRIVATE BASIS', choice: 'PRIVATE LABEL' });
   await audit.appendTool({ tool: 'cockpit_' + 'x'.repeat(41), status: 'invalid' });

@@ -19,7 +19,7 @@ function fixture({ policy = 'questions', pane = read('ask-single'), tool = {}, w
     Object.defineProperties(value, Object.fromEntries(Object.entries({ provider: 'claude', approvalScope: ['s1', 1234], screenToolUse: identity, evidenceStable: true }).map(([key, value]) => [key, { value }])));
     return value;
   };
-  const config = { readMaxChars: 8000, workspaces: {}, privacy: { hideOmarPrompts: true }, approvals: { autonomous: 'readonly', omarReply: policy } };
+  const config = { readMaxChars: 8000, workspaces: {}, privacy: { hideOperatorPrompts: true }, approvals: { autonomous: 'readonly', operatorReply: policy } };
   const adapters = { hermesPolicy: () => config, listChats: () => [{ name: 'ck-question', alive: true, provider: 'claude' }], buildSessions: () => [{ chatName: 'ck-question', state: 'needs_you' }], readTurns: () => [],
     pendingFor: () => parsePrompt(pane, { strict: true }), pendingTool: () => identity, pendingForRoute: native, pendingQuestionForRoute: native };
   const projection = createProjection({ getPolicy: () => config, adapters, wrapped });
@@ -49,7 +49,7 @@ test('off and single_use retain the exact legacy question projection bytes', asy
   const baseline = await fixture({ policy: 'off' }).pending();
   // Frozen legacy payload: both opt-out values retain master field order/content.
   const expected = { autonomous: { eligible: false, reason: 'chat not owned by this Hermes actor' }, kind: 'unparsed', commandSource: 'hook', commandExact: false,
-    input: '{"tool":"AskUserQuestion","keys":[]}', guidance: 'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to Omar and wait.', command: 'AskUserQuestion', title: '',
+    input: '{"tool":"AskUserQuestion","keys":[]}', guidance: 'Only an exact, complete pending command verified against the screen dialog with allowlisted input keys can support read-only approval. Otherwise relay the numbered options to the operator and wait.', command: 'AskUserQuestion', title: '',
     options: ['1', '2', '3', '4'].map(key => ({ key, label: 'Option ' + key })) };
   assert.equal(JSON.stringify(baseline), JSON.stringify(expected));
   for (const policy of ['off', 'single_use']) {
@@ -104,7 +104,7 @@ test('peer question projection is requested by mini policy and carries no raw sc
     requests.push(route); return { status: 200, body: await projectPeer('ck-question', new URL(route, 'http://peer').searchParams, f.adapters) };
   } };
   for (const policy of ['off', 'single_use', 'questions']) {
-    f.config.approvals.omarReply = policy;
+    f.config.approvals.operatorReply = policy;
     const tools = createTools({ policy: f.config, adapters: f.adapters, gateway });
     const p = decode(await tools.call('cockpit_status', { chat: 'laptop:ck-question' }, { actorId: 'h' })).pending;
     assert.equal(p.kind, policy === 'questions' ? 'question' : 'unparsed');
@@ -115,7 +115,7 @@ test('peer question projection is requested by mini policy and carries no raw sc
 });
 test('mini opt-out rejects an unsolicited peer question payload', async () => {
   const f = fixture(); const payload = await projectPeer('ck-question', new URLSearchParams('questions=1'), f.adapters);
-  f.config.approvals.omarReply = 'off';
+  f.config.approvals.operatorReply = 'off';
   const gateway = { status: () => ({ status: 'online' }), forward: async () => ({ status: 200, body: payload }) };
   const p = decode(await createTools({ policy: f.config, adapters: f.adapters, gateway }).call('cockpit_status', { chat: 'laptop:ck-question' })).pending;
   assert.equal(p.kind, 'unparsed'); assert.equal(p.promptId, undefined); assert.doesNotMatch(JSON.stringify(p), /fruit|Mango/);
@@ -142,7 +142,7 @@ for (const host of ['laptop', undefined]) test(`cockpit_list ${host || 'both hos
   const tools = createTools({ policy: f.config, adapters: f.adapters, gateway, ledger, hermesActions });
   const ctx = { actorId: 'hermes-a' };
   const pending = (await projectPeer('ck-question', new URLSearchParams('questions=1'), f.adapters)).pending;
-  const answer = { chat: 'laptop:ck-question', choice: '1', promptId: pending.promptId, basis: 'omar_reply' };
+  const answer = { chat: 'laptop:ck-question', choice: '1', promptId: pending.promptId, basis: 'operator_reply' };
   const unserved = await tools.call('cockpit_approve', answer, ctx);
   assert.equal(unserved.isError, true); assert.match(unserved.content[0].text, /fetch cockpit_status first/);
   assert.equal(approvals.length, 0);
@@ -157,7 +157,7 @@ for (const host of ['laptop', undefined]) test(`cockpit_list ${host || 'both hos
   assert.equal(approvals.length, 1);
   assert.equal(approvals[0].body.promptId, pending.promptId);
   assert.deepEqual(approvals[0].body.approvalBinding, pending.approvalBinding);
-  assert.equal(approvals[0].body.basis, 'omar_reply');
+  assert.equal(approvals[0].body.basis, 'operator_reply');
   assert.equal(approvals[0].options.requestedBy.id, ctx.actorId);
 });
 
@@ -165,10 +165,10 @@ test('peer question disclosure requires target opt-in as well as the caller requ
   const f = fixture();
   const legacy = JSON.stringify(await projectPeer('ck-question', new URLSearchParams(), f.adapters));
   for (const policy of ['off', 'single_use']) {
-    f.config.approvals.omarReply = policy;
+    f.config.approvals.operatorReply = policy;
     assert.equal(JSON.stringify(await projectPeer('ck-question', new URLSearchParams('questions=1'), f.adapters)), legacy);
   }
-  f.config.approvals.omarReply = 'questions';
+  f.config.approvals.operatorReply = 'questions';
   const disclosed = await projectPeer('ck-question', new URLSearchParams('questions=1'), f.adapters);
   assert.equal(disclosed.pending.kind, 'question');
   assert.equal(disclosed.pending.title, 'Which fruit should the test pick?');

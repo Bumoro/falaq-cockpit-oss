@@ -1,6 +1,6 @@
 # SYSTEM.md — the Falaq working system, for your agent to install
 
-**Audience:** the teammate's AI agent, after finishing `INSTALL.md`. This sets up *how we work*: global instructions, session logs, memory, and the gate habit. It is a genericized version of Omar's own setup (`src/CLAUDE.md.reference` is his verbatim copy, kept for reference — do **not** copy it as-is; it contains Omar-specific IDs and paths).
+**Audience:** the teammate's AI agent, after finishing `INSTALL.md`. This sets up *how we work*: global instructions, session logs, memory, and the gate habit. It is a generic version of the operator's own setup.
 
 ## 1. Install the global instructions template
 
@@ -33,7 +33,7 @@ Merge the template below into the user's `~/.claude/CLAUDE.md`. If the file exis
 - **Independent review before "done":** non-trivial changes get a review pass with the *author excluded* — a second model or a fresh agent. A blocking finding pauses the merge.
 - **Verify end-to-end:** never claim "done" without exercising the change (run it, click it, or test it). Say exactly what was and wasn't verified.
 ### 5. Gates — Never Idle on a Human
-- Work blocked on a human-only action (merge to prod, OAuth/2FA login, secrets, payments)? Record a gate: title starting `🔒 GATE:` with the exact action, exact command/link, one line of context, and the risk if delayed. <GATE_TARGET, default: a GATES.md in the repo — or a Falaq OS dashboard task if the MCP is connected>. Then switch to the next workstream or close the session cleanly. Never sit idle waiting.
+- Work blocked on a human-only action (merge to prod, OAuth/2FA login, secrets, payments)? Record a gate: title starting with the lock emoji (U+1F512) followed by `GATE:`, with the exact action, exact command/link, one line of context, and the risk if delayed. <GATE_TARGET, default: a GATES.md in the repo — or a task in your task tracker if its MCP is connected>. Then switch to the next workstream or close the session cleanly. Never sit idle waiting.
 
 ## Falaq Cockpit
 - Dashboard at http://localhost:3847/live (sessions, approvals, controlled chats) and /chat (friendly view). Installed per ~/falaq-cockpit/docs/onboarding/INSTALL.md. Update with `cd ~/falaq-cockpit && git pull && ./deploy.sh`.
@@ -59,17 +59,15 @@ Claude Code keeps per-project auto-memory under `~/.claude/projects/<project>/me
 
 Create the folder now: `mkdir -p <SESSIONS_DIR>/$(date +%Y-%m)`. Every session ends with a log (see template above). The log is the contract between sessions: next session starts by reading it. This is not optional ceremony — the cockpit's "Wrap & Save" button injects exactly this protocol into controlled chats.
 
-## 4. Omar-only pieces (do NOT set these up unless told)
+## 4. Optional pieces (do NOT set these up unless told)
 
-These appear in `CLAUDE.md.reference` but are bound to Omar's accounts/machine — ask Omar if the teammate should get access, otherwise skip:
+These are bound to the operator's own accounts and machine. Skip them unless your human asks:
 
 | Piece | What it is | Teammate action |
 |---|---|---|
-| NotebookLM session/kb notebooks | Omar's Google-account NotebookLM instances (IDs in the reference) | Skip, or create your own notebooks and substitute your IDs |
-| Falaq OS MCP (Client-OS dashboard) | The agency dashboard — tasks, gates, clients | If you have a dashboard account, connect the MCP and use it as GATE_TARGET |
-| Agent team (`Bumoro/falaq-agents`) | 21 role agents + routing | Ask Omar for repo access if relevant to your role |
-| `rtk` token proxy, `gmailx`, `agy`, Codex CLI | Omar-local tooling | Optional; the system works without them |
-| Obsidian vault paths | Omar's vault layout | Use your own <SESSIONS_DIR> |
+| Task tracker MCP | Your team's task tracker — tasks, gates, clients | If you have an account and it offers an MCP server, connect it and use it as GATE_TARGET |
+| `rtk` token proxy, `gmailx`, `agy`, Codex CLI | Operator-local tooling | Optional; the system works without them |
+| Obsidian vault paths | The operator's vault layout | Use your own <SESSIONS_DIR> |
 
 ## 5. Done
 

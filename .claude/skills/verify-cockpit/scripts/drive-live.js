@@ -1,5 +1,5 @@
 'use strict';
-// Drives /live in headless Chromium the way Omar does: New Chat -> panel -> type into the terminal.
+// Drives /live in headless Chromium the way the operator does: New Chat -> panel -> type into the terminal.
 // Usage: NODE_PATH="$(npm root -g)" node drive-live.js <RUN dir> [chat title]
 const fs = require('fs');
 const path = require('path');

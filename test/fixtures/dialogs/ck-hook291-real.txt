@@ -1,6 +1,6 @@
  ▐▛███▛█   Claude Code v2.1.291
 ▝▜██████▀  Haiku 4.5 · Claude API
- ▝▝   ▝▝   ~/client-os
+ ▝▝   ▝▝   ~/acme-repo
 
 
 ❯ Use Bash to run exactly: python3 -c "open('hook291.txt','w').write('FIRST')". Run no other tools. Then reply DONE.

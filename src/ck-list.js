@@ -96,10 +96,19 @@ globalThis.CkList = (() => {
     return out;
   }
 
+  // A chat's colour comes from its folder path, or its name when the folder is HOME or missing: the same on every device, no storage.
+  const HOME_DIR = /^(\/Users\/[^/]+|\/home\/[^/]+|\/root)?\/?$/;
+  function hue(row) {
+    const cwd = (row.card?.cwd || row.card?.chat?.cwd || row.chat?.cwd || '').replace(/\/+$/, '');
+    const key = (!HOME_DIR.test(cwd) && cwd) || row.card?.chat?.name || row.chat?.name || row.key || '';
+    let h = 0;
+    for (const c of key) h = (h * 31 + c.codePointAt(0)) >>> 0;
+    return h % 12;
+  }
   function rowHtml(row, open) {
     const dim = row.offline || ['ended', 'closed'].includes(row.section);
     const who = [row.mac, row.readOnly && !row.local ? 'read only' : '', row.preview].filter(Boolean).join(' · ');
-    return `<a class="row${row.count ? ' needs' : ''}${dim ? ' dim' : ''}" href="${CkRouter.chatPath(row.key)}" data-key="${esc(row.key)}"${row.readOnly ? ' data-readonly' : ''}${open === row.key ? ' aria-current="true"' : ''}>`
+    return `<a class="row${row.count ? ' needs' : ''}${dim ? ' dim' : ''}" href="${CkRouter.chatPath(row.key)}" data-key="${esc(row.key)}"${row.readOnly ? ' data-readonly' : ''}${open === row.key ? ' aria-current="true"' : ''} style="--chat:var(--hue-${hue(row)})">`
       + `<i class="lamp ${row.state}"></i><span><span class="sr">${LABEL[row.state]}: </span><span class="rt" dir="auto">${esc(row.title)}</span>`
       + `<span class="rp" dir="auto">${esc(who)}</span></span><span class="rm"><time>${esc(Ck.ago(row.at))}</time>`
       + (row.count ? `<span class="badge" aria-label="${row.count} waiting for you">${row.count}</span>` : '') + '</span></a>';
@@ -136,5 +145,5 @@ globalThis.CkList = (() => {
   }
   function remember(details) { if (details.open) folded.add(details.dataset.fold); else folded.delete(details.dataset.fold); }
 
-  return { LABEL, QUESTION, rows, render, remember, localMac, macs, preview, permissionLine };
+  return { LABEL, QUESTION, rows, render, remember, localMac, macs, preview, permissionLine, hue };
 })();

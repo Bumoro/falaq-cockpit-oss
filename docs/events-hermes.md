@@ -211,7 +211,7 @@ Mode is `local|peer-source`. With `peerPolicy`, config.json `hermesEvents.mode`
 beats notify.mode. Peer-source writes immediately with all scopes and no digest
 or rate/quiet buffer. The mini applies delivery policy on merge.
 
-`HermesEvents` accepts `hideOmarPrompts` (boolean/function, default true), plus
+`HermesEvents` accepts `hideOperatorPrompts` (boolean/function, default true), plus
 trusted `peerOrigins` (alias to URL origin) for approval URL validation.
 Chat events carry `owner:'hermes'|'other'`. A present registry `createdBy` is
 authoritative: only scope hermes proves local ownership. A peer principal can
@@ -267,7 +267,7 @@ IDs for 48h. Newly discovered terminal IDs after initialization emit only
 `approval.decided`; no synthetic pending event is needed for a completed action.
 Missing state (ENOENT) starts an empty first-run baseline.
 Pending prompt is first line <=200 chars for proven local Hermes requests. With
-hideOmarPrompts enabled, UI/peer/unknown requests use “Dev approval requested”;
+hideOperatorPrompts enabled, UI/peer/unknown requests use “Dev approval requested”;
 forwarded UI creates share the same target peer principal as Hermes requests.
 New local Hermes approval events carry owner:hermes provenance; ownerless
 legacy approval prompts and digest members are also minimized on read. Approval URLs use only a
@@ -310,7 +310,7 @@ The watcher is the sole ACKer; interactive agents and live relock checks peek
 without ack. ACK only the cursor whose delivery is confirmed. Every needs-you
 message ends `chat: <host>:<name> · prompt <first 8 promptId hex chars>`.
 Numeric replies require fresh cockpit_status and matching prefix; use the full
-16-hex ID and 4b basis, subject to omarReply (shipped off). Otherwise Omar uses
+16-hex ID and 4b basis, subject to operatorReply (shipped off). Otherwise the operator uses
 /m. Artifacts must not promise default numeric relay succeeds.
 
 ## Stage 1 push scheduling

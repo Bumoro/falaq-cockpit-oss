@@ -19,7 +19,7 @@ async function fixture(t, { host = 'mini', peers = [], peerToken, initialPane = 
   fs.copyFileSync(path.join(__dirname, '..', 'nondev-profile.json'), path.join(dir, 'nondev-profile.json'));
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ alwaysOn: true, hostId: host, peers, peerPolicy: { workspaces: { cockpit: workspace }, approve: 'readonly' }, update: { check: false, auto: false }, notify: { enabled: false }, dispatch: { enabled: false } }));
   const policy = { workspaces: { test: { host: 'mini', path: workspace }, 'laptop:cockpit': { host: 'laptop', alias: 'cockpit' } }, defaults: { model: 'haiku', codexModel:'gpt-6-astra', effort: 'low', profile: 'nondev' }, allowModels: ['haiku', 'claude-mini-only'], codex:{access:'full'}, notify:{quietHours:null,maxPerHour:100}, allowCodexModels:['gpt-6-astra'], caps: { createsPerDay: 20, liveHermesChats: 20, weeklyUsageStopPct: 85, callsPerMinute: 200 }, readMaxChars: 8000,
-    approvals: { autonomous: 'readonly', omarReply: 'off' }, privacy: { hideOmarPrompts: true }, prompting: { omarDevChats: 'refuse' } };
+    approvals: { autonomous: 'readonly', operatorReply: 'off' }, privacy: { hideOperatorPrompts: true }, prompting: { operatorDevChats: 'refuse' } };
   const writePolicy = () => fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 }); writePolicy();
   const script = path.join(dir, 'tmux');
   fs.writeFileSync(script, '#!' + process.execPath + '\n' + `
@@ -130,8 +130,8 @@ test('Codex peer dev request stays gated, preserves alias and owner, and launche
  const full='laptop:'+chat.name;
  assert.match(ok(await a.call('cockpit_read',{chat:full})),/Codex test response/);
  const rolloutFile=path.join(b.dir,'codex','sessions','2026','10','11','rollout-'+chat.name+'.jsonl');
- fs.appendFileSync(rolloutFile,JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'user_message',message:'PRIVATE OMAR PROMPT'}})+'\n');
- assert.doesNotMatch(ok(await a.call('cockpit_read',{chat:full})),/PRIVATE OMAR PROMPT/);
+ fs.appendFileSync(rolloutFile,JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'user_message',message:'PRIVATE OPERATOR PROMPT'}})+'\n');
+ assert.doesNotMatch(ok(await a.call('cockpit_read',{chat:full})),/PRIVATE OPERATOR PROMPT/);
 
  error(await a.call('cockpit_say',{chat:full,text:'not mine'},a.other.token),/own|started/);
  for(const action of ['approve','resume','wrap'])error(await a.call('cockpit_'+action,{chat:full,...(action==='approve'?{promptId:'a'.repeat(16),choice:'1',basis:'autonomous'}:{})}),/unsupported for codex chats|approvals are not supported for codex chats/);

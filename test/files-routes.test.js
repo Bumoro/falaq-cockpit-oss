@@ -261,3 +261,66 @@ test('chat files: kinds, extra roots, secrets omitted, sandboxed HTML, auth gate
     assert.doesNotMatch(r.body, /Report/);
   }
 });
+
+test('chat files over HTTP: uploads list, video streams in ranges behind a file ticket, artifact links', async t => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ckfiles3-')));
+  const proj = path.join(base, 'projects'), state = path.join(base, 'state'), work = path.join(base, 'work');
+  for (const dir of [proj, path.join(state, 'sessions'), work]) fs.mkdirSync(dir, { recursive: true });
+  const video = path.join(work, 'out.mp4'), size = 11 * 1024 * 1024, now = new Date().toISOString();
+  fs.writeFileSync(video, Buffer.alloc(size, 3));
+  const tx = path.join(proj, 'v.jsonl');
+  fs.writeFileSync(tx, [
+    { type: 'assistant', timestamp: now, message: { content: [{ type: 'tool_use', id: 'b', name: 'Bash', input: { command: 'ffmpeg -i in.mov out.mp4 && ls /etc' } }] } }, result('b'),
+    { type: 'assistant', timestamp: now, message: { content: [{ type: 'tool_use', id: 'a', name: 'mcp__claude-artifacts__publish_files', input: {} }] } },
+    { type: 'user', timestamp: now, message: { content: [{ type: 'tool_result', tool_use_id: 'a', content: '{"title":"Deck","url":"https://claude.ai/artifact/d1"}' }] } },
+  ].map(row => JSON.stringify(row)).join('\n') + '\n');
+  fs.writeFileSync(path.join(state, 'sessions', 'v.json'), JSON.stringify({ sessionId: 'v', chatName: 'ck-vid', cwd: work, transcriptPath: tx }));
+  fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([
+    { name: 'ck-vid', cwd: work, model: 'haiku', effort: 'low', provider: 'claude' },
+    { name: 'ck-other', cwd: work, model: 'haiku', effort: 'low', provider: 'claude' },
+  ]));
+  const port = await freePort();
+  const srv = spawn(process.execPath, [path.join(DIR, 'server.js')], {
+    env: { ...process.env, AGENT_DASHBOARD_PORT: String(port), CK_REMOTE_PORT: String(await freePort()), COCKPIT_DIR: state, CK_PROJECTS_DIR: proj, CK_TMUX_BIN: '/bin/echo', CK_CCUSAGE_CMD: '/usr/bin/false' },
+    stdio: 'ignore',
+  });
+  t.after(async () => { await stopServer(srv); fs.rmSync(base, { recursive: true, force: true }); });
+  const B = `http://127.0.0.1:${port}`;
+  await waitForServer(B, srv);
+  const H = { 'x-cockpit-token': await (await fetch(`${B}/api/token`)).text() };
+  const post = (chat, filename) => fetch(`${B}/api/chats/${chat}/upload`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ filename, dataBase64: Buffer.from('img').toString('base64') }) });
+  const mine = (await (await post('ck-vid', 'phone.png')).json()).path;
+  assert.equal((await post('ck-other', 'theirs.png')).status, 200);
+
+  const q = `path=${encodeURIComponent(tx)}`;
+  const list = await (await fetch(`${B}/api/chats/ck-vid/files?${q}`, { headers: H })).json();
+  assert.deepStrictEqual(list.map(f => [f.name, f.kind, f.type]).sort(), [
+    ['Deck', 'artifact', 'link'], ['out.mp4', 'command', 'video'], ['phone.png', 'uploaded', 'image'],
+  ].sort());
+  assert.equal(list.find(f => f.kind === 'artifact').path, 'https://claude.ai/artifact/d1');
+  assert.equal((await fetch(`${B}/api/chats/ck-vid/file?${q}&file=${encodeURIComponent(mine)}`, { headers: H })).status, 200);
+  const borrowed = await (await fetch(`${B}/api/chats/ck-other/files?${q}`, { headers: H })).json();
+  assert.ok(!borrowed.some(f => f.kind === 'uploaded'), 'another chat route with this transcript gets no uploads root');
+  assert.equal((await fetch(`${B}/api/chats/ck-other/file?${q}&file=${encodeURIComponent(mine)}`, { headers: H })).status, 404);
+
+  const fileUrl = file => `${B}/api/chats/ck-vid/file?${q}&file=${encodeURIComponent(file)}`;
+  const ticketUrl = file => fileUrl(file).replace('/file?', '/ticket?');
+  assert.equal((await fetch(ticketUrl(video))).status, 403, 'minting needs the token');
+  assert.equal((await fetch(ticketUrl(path.join(work, 'nope.mp4')), { headers: H })).status, 404, 'only for a listed file');
+  const { ticket } = await (await fetch(ticketUrl(video), { headers: H })).json();
+  const ranged = await fetch(fileUrl(video) + '&t=' + ticket, { headers: { Range: 'bytes=1000-1999' } });
+  assert.equal(ranged.status, 206);
+  assert.equal(ranged.headers.get('content-type'), 'video/mp4');
+  assert.equal(ranged.headers.get('content-range'), `bytes 1000-1999/${size}`);
+  assert.equal(ranged.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await ranged.arrayBuffer()).byteLength, 1000);
+  const whole = await fetch(fileUrl(video) + '&t=' + ticket);
+  assert.equal(whole.status, 200);
+  assert.equal(Number(whole.headers.get('content-length')), size);
+  assert.equal((await whole.arrayBuffer()).byteLength, size);
+  assert.equal((await fetch(fileUrl(video) + '&t=' + ticket, { headers: { Range: `bytes=${size}-` } })).status, 416);
+  assert.equal((await fetch(fileUrl(mine) + '&t=' + ticket)).status, 403, 'a ticket opens only its own file');
+  assert.equal((await fetch(`${B}/api/chats/ck-other/file?${q}&file=${encodeURIComponent(video)}&t=${ticket}`)).status, 403, 'and only in its own chat');
+  assert.equal((await fetch(`${B}/api/chats/ck-vid/files?${q}&t=${ticket}`)).status, 403, 'and never the list');
+  assert.equal((await fetch(ticketUrl(video) + '&t=' + ticket)).status, 403, 'a ticket cannot mint another ticket');
+});

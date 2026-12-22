@@ -46,4 +46,4 @@ class El {
   querySelectorAll() { return []; }
   insertAdjacentHTML(_, html) { this.innerHTML += html; }
 }
-module.exports = { ckPage, El, root };
+module.exports = { ckPage, El, root, ORDER };

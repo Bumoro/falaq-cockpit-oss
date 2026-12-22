@@ -31,11 +31,11 @@ function validatePolicy(value) {
   if (value.codex !== undefined && !keys(value.codex, ['access'])) fail('invalid codex.access');
   if (!keys(value.caps, ['createsPerDay', 'liveHermesChats', 'weeklyUsageStopPct', 'callsPerMinute']) || !integer(value.caps.createsPerDay, 0) || !integer(value.caps.liveHermesChats, 0) || !integer(value.caps.callsPerMinute, 1) || !integer(value.caps.weeklyUsageStopPct, 0, 100)) fail('invalid caps');
   if (!integer(value.readMaxChars, 256, 1000000)) fail('invalid readMaxChars');
-  if (value.approvals !== undefined && (!keys(value.approvals, ['autonomous', 'omarReply']) || (value.approvals.autonomous !== undefined && !['readonly', 'never'].includes(value.approvals.autonomous)) || (value.approvals.omarReply !== undefined && !['off', 'single_use', 'questions'].includes(value.approvals.omarReply)))) fail('invalid approvals');
-  if (value.privacy !== undefined && (!keys(value.privacy, ['hideOmarPrompts']) || (value.privacy.hideOmarPrompts !== undefined && typeof value.privacy.hideOmarPrompts !== 'boolean'))) fail('invalid privacy');
-  if (value.prompting !== undefined && (!keys(value.prompting, ['omarDevChats']) || (value.prompting.omarDevChats !== undefined && !['refuse', 'allow'].includes(value.prompting.omarDevChats)))) fail('invalid prompting');
+  if (value.approvals !== undefined && (!keys(value.approvals, ['autonomous', 'operatorReply']) || (value.approvals.autonomous !== undefined && !['readonly', 'never'].includes(value.approvals.autonomous)) || (value.approvals.operatorReply !== undefined && !['off', 'single_use', 'questions'].includes(value.approvals.operatorReply)))) fail('invalid approvals');
+  if (value.privacy !== undefined && (!keys(value.privacy, ['hideOperatorPrompts']) || (value.privacy.hideOperatorPrompts !== undefined && typeof value.privacy.hideOperatorPrompts !== 'boolean'))) fail('invalid privacy');
+  if (value.prompting !== undefined && (!keys(value.prompting, ['operatorDevChats']) || (value.prompting.operatorDevChats !== undefined && !['refuse', 'allow'].includes(value.prompting.operatorDevChats)))) fail('invalid prompting');
   if (value.notify !== undefined && !object(value.notify)) fail('invalid notify');
-  return { ...value, approvals: { autonomous: 'readonly', omarReply: 'off', ...value.approvals }, privacy: { hideOmarPrompts: true, ...value.privacy }, prompting: { omarDevChats: 'refuse', ...value.prompting } };
+  return { ...value, approvals: { autonomous: 'readonly', operatorReply: 'off', ...value.approvals }, privacy: { hideOperatorPrompts: true, ...value.privacy }, prompting: { operatorDevChats: 'refuse', ...value.prompting } };
 }
 function freeze(value) {
   for (const item of Object.values(value)) if (object(item) || Array.isArray(item)) freeze(item);
@@ -88,9 +88,9 @@ function weeklyUsagePct(cache, now = Date.now()) {
 function checkCreateCaps(policy, { todayCreates = 0, liveHermesChats = 0, usage: cache = {}, now = Date.now() } = {}) {
   if (!policy) return 'Hermes policy not configured';
   const pct = weeklyUsagePct(cache, now);
-  if (pct !== null && pct >= policy.caps.weeklyUsageStopPct) return `weekly limit at ${Math.round(pct)}% — ask Omar`;
-  if (todayCreates >= policy.caps.createsPerDay) return 'daily create limit reached — ask Omar';
-  if (liveHermesChats >= policy.caps.liveHermesChats) return 'live Hermes chat limit reached — ask Omar';
+  if (pct !== null && pct >= policy.caps.weeklyUsageStopPct) return `weekly limit at ${Math.round(pct)}% — ask the operator`;
+  if (todayCreates >= policy.caps.createsPerDay) return 'daily create limit reached — ask the operator';
+  if (liveHermesChats >= policy.caps.liveHermesChats) return 'live Hermes chat limit reached — ask the operator';
   return null;
 }
 function checkRateLimit(policy, timestamps, now = Date.now()) {

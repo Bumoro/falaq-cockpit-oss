@@ -234,7 +234,7 @@ fi
   }
 });
 
-for (const draft of ['', 'Omar unsent draft']) test(`stale Codex trust above composer sends no settle key (${draft || 'ghost'})`, async t => {
+for (const draft of ['', 'Alex unsent draft']) test(`stale Codex trust above composer sends no settle key (${draft || 'ghost'})`, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-stale-trust-'));
   const keys = ['COCKPIT_DIR', 'CK_TMUX_BIN', 'CK_TEST_CMD', 'CK_CODEX_LAUNCH_ROOT'];
   const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
@@ -282,7 +282,7 @@ for (const variant of ['adjacent cursors', 'unknown composer', 'live trust', 'Cl
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const rows = codexIdle.split('\n');
-  rows[rows.findLastIndex(row => /^›/.test(stripVTControlCharacters(row)))] = variant === 'adjacent cursors' ? '› Omar draft\n› ' : 'unrecognized composer';
+  rows[rows.findLastIndex(row => /^›/.test(stripVTControlCharacters(row)))] = variant === 'adjacent cursors' ? '› Alex draft\n› ' : 'unrecognized composer';
   const provider = variant.startsWith('Claude') ? 'claude' : 'codex';
   const trust = variant === 'live trust';
   const pane = provider === 'claude'

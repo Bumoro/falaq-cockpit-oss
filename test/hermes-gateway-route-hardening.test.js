@@ -63,12 +63,12 @@ test('multiline dev approval create disables queueing across transport race', as
 });
 
 
-test('gateway forwards an Omar question reply through approve with Hermes provenance', async () => {
-  const f = fixture({ approvals: { omarReply: 'questions' } });
+test('gateway forwards an operator question reply through approve with Hermes provenance', async () => {
+  const f = fixture({ approvals: { operatorReply: 'questions' } });
   const binding = { tool: 'AskUserQuestion', inputHash: 'menu', sessionId: 'one', episodeAt: 1 };
   const pending = { kind: 'question', promptId: 'abcdefabcdefabcd', approvalBinding: binding, autonomous: { eligible: false } };
   f.respond({ status: 200, body: { state: 'needs_you', pending } });
-  const result = await f.send('/api/chats/ck-one/approve', 'POST', { promptId: pending.promptId, approvalBinding: binding, choice: '1', basis: 'omar_reply' });
+  const result = await f.send('/api/chats/ck-one/approve', 'POST', { promptId: pending.promptId, approvalBinding: binding, choice: '1', basis: 'operator_reply' });
   assert.equal(result.status, 200);
   assert.equal(f.calls.length, 2);
   assert.equal(f.calls[0].query.questions, '1');
@@ -77,7 +77,7 @@ test('gateway forwards an Omar question reply through approve with Hermes proven
   assert.equal(f.calls[1].body.requestedBy.id, 'actor');
 });
 for (const policy of ['off', 'single_use', 'questions']) test(`gateway ${policy} rejects autonomous questions`, async () => {
-  const f = fixture({ approvals: { omarReply: policy } });
+  const f = fixture({ approvals: { operatorReply: policy } });
   const binding = { tool: 'AskUserQuestion', inputHash: 'menu', sessionId: 'one', episodeAt: 1 };
   const pending = { kind: 'question', promptId: 'abcdefabcdefabcd', approvalBinding: binding };
   f.respond({ status: 200, body: { state: 'needs_you', pending } });

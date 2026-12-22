@@ -39,8 +39,9 @@ function draw() {
   if (c.screen !== 'pane') begin();
   if (c.screen === 'idle') while (queue.length) accept(queue.shift());
   const agents = c.agents ? `\n\n  \x1b[1m⏺ main\x1b[0m\n  ◯ general-purpose  Reading the sample module${' '.repeat(60)}4m 29s · ↓ 266.7k tokens` : '';
+  // Claude drops the agents hints from its mode row while the box holds text.
   const next = c.screen === 'pane' ? c.pane : [...lines.slice(-30), ...(c.screen === 'running' ? ['✻ Working… (12s · esc to interrupt)', ''] : c.agents ? ['✻ Waiting for 1 background agent to finish', ''] : []), RULE, '❯ ' + typed, RULE,
-    '  Opus 5.5 │ my-work ███░░░░░░░ 32%', '  ⏵⏵ auto mode on' + (c.agents ? ' · 1 background task · ← 1 agent · ↓ to manage' : ' (shift+tab to cycle)') + agents].join('\n');
+    '  Opus 5.5 │ my-work ███░░░░░░░ 32%', '  ⏵⏵ auto mode on' + (c.agents ? ' · 1 background task' + (typed ? '' : ' · ← 1 agent · ↓ to manage') : ' (shift+tab to cycle)') + agents].join('\n');
   if (next === frame) return;
   frame = next;
   // Redrawn in place, as Claude does: a full clear would push every old frame into tmux's scrollback.

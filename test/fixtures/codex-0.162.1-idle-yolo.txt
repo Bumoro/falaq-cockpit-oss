@@ -1,6 +1,6 @@
 
   [38;2;99;168;248m>_ [1m[39mOpenAI Codex[0;2m (v0.162.1)[0m
-     [2m/private/tmp/claude-501/-Users-omaralsumait/c9116e21-b219-4003-8f20-da7e78eaee62/scratchpad/codexrun.xwuz[0m
+     [2m/private/tmp/claude-501/-Users-alexoperator/c9116e21-b219-4003-8f20-da7e78eaee62/scratchpad/codexrun.xwuz[0m
 [2m  permissions: [0;1m[38;5;5mYOLO mode[0m
 
 [2m  To get started, describe a task or try one of these commands:[0m
@@ -46,5 +46,5 @@
 
 [1m›[0m [2mAsk Codex to do anything[0m
 
-  [38;2;246;226;183mGPT-6-Astra medium[39m · [38;2;171;223;167m/private/tmp/claude-501/-Users-omaralsumait/c9116e21-b219-4003-8f20-da7e78eaee62/scratchpad/codexrun.xwuz[39m
+  [38;2;246;226;183mGPT-6-Astra medium[39m · [38;2;171;223;167m/private/tmp/claude-501/-Users-alexoperator/c9116e21-b219-4003-8f20-da7e78eaee62/scratchpad/codexrun.xwuz[39m
   [1m?[0m for shortcuts                                                                                                                                                              ⚠ [38;2;196;167;103m1 warning[39m · [1mf2[0m to view

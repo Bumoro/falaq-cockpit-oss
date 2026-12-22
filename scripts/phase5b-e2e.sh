@@ -85,7 +85,7 @@ const { TokenStore } = require(path.join(runtime, 'security'));
 fs.writeFileSync(path.join(state, 'config.json'), JSON.stringify({hostId:host, alwaysOn:true, pairHost:host+'.test.ts.net', allowedHosts:[host+'.test.ts.net'], ...(host==='laptop'?{peerPolicy:{workspaces:{fixture:workspace}},hermesEvents:{mode:'peer-source'}}:{})}));
 const policy = JSON.parse(fs.readFileSync(policyFile, 'utf8'));
 policy.notify = {quietHours:null};
-policy.approvals.omarReply = 'single_use';
+policy.approvals.operatorReply = 'single_use';
 policy.workspaces['laptop:fixture'] = {host:'laptop',alias:'fixture'};
 for (const entry of Object.values(policy.workspaces)) if (entry.host === 'mini') entry.path = workspace;
 fs.writeFileSync(path.join(state,'hermes-policy.json'), JSON.stringify(policy), {mode:0o600});
@@ -174,7 +174,7 @@ Evidence checklist (see handoff §7):
 1. Capture browser screenshots of pending approval hash, after a 3s refresh, and after decision.
 2. Provision disposable Claude authentication/settings in the printed fixture claude-config directories. Use real haiku chats on these TEST instances; record finished/needs-you promptId and no-repeat evidence.
 3. Verify scope isolation on both listeners and no event path sends TUI keys.
-4. Fixture peer link and MCP policy are configured, including laptop:fixture and single-use Omar replies. Create laptop chats through A's MCP to establish ownership. Verify lease/ACK, peer merge, restart, gap, and privacy; laptop approvals remain read-only.
+4. Fixture peer link and MCP policy are configured, including laptop:fixture and single-use operator replies. Create laptop chats through A's MCP to establish ownership. Verify lease/ACK, peer merge, restart, gap, and privacy; laptop approvals remain read-only.
 5. Verify offline/queue debounce, urgent fairness, and signed push receiver.
 Do not run live Telegram, relock, deployment, or production token commands.
 STEPS

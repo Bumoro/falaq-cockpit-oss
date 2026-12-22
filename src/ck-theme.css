@@ -18,10 +18,19 @@
   --mine:light-dark(#f0d9a8,#f3e3c0);
   --on-mine:light-dark(#1a1408,#1a1408);
   --ok:light-dark(#0c7a35,#4fdc92);
+  --warn:light-dark(#7a4f00,#ffc94d);
+  /* chat colours: each at least 3:1 against --bg and --card in its scheme */
+  --hue-0:light-dark(#c2410c,#fb923c);--hue-1:light-dark(#a16207,#facc15);--hue-2:light-dark(#15803d,#4ade80);--hue-3:light-dark(#0e7490,#22d3ee);
+  --hue-4:light-dark(#1d4ed8,#60a5fa);--hue-5:light-dark(#7e22ce,#c084fc);--hue-6:light-dark(#be185d,#f472b6);--hue-7:light-dark(#4d7c0f,#a3e635);
+  --hue-8:light-dark(#0f766e,#2dd4bf);--hue-9:light-dark(#4338ca,#a5b4fc);--hue-10:light-dark(#a21caf,#f0abfc);--hue-11:light-dark(#854d0e,#d6a76c);
+  --danger:light-dark(#b0201a,#ff8a80);
   --shade:light-dark(rgb(0 0 0/.08),rgb(0 0 0/.5));
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --ease:cubic-bezier(.22,1,.36,1);
+  /* files-view.css is shared with /chat, /live and /m, which name their tokens differently */
+  --surface:var(--card);--surface-2:var(--card);--gray-bg:var(--raised);--ink-2:var(--ink2);--ink-3:var(--ink3);
+  --line-2:var(--line);--blue:var(--ink);--link:var(--accent-text);
   --rail:84px;--listw:344px;--ctl:36px;--navh:0px;
 }
 :root[data-theme=light]{color-scheme:light}

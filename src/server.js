@@ -211,7 +211,7 @@ async function approverPendingView(name) {
   // This human-only display classifies the tool independently of Hermes ownership.
   // It does not authorize any action or modify the automation policy.
   const projection = createProjection({ adapters: hermesAdapters, localHost: host, wrapped: false, owned: true,
-    getPolicy: () => ({ ...hermesPolicy.get(), privacy: { hideOmarPrompts: false }, approvals: { autonomous: 'readonly' } }) });
+    getPolicy: () => ({ ...hermesPolicy.get(), privacy: { hideOperatorPrompts: false }, approvals: { autonomous: 'readonly' } }) });
   const row = await projection.find(`${host}:${name}`);
   const view = await projection.status(row);
   const pending = pendingFor(name, { fresh: true, strictCapture: true, scope: 'ui' });
@@ -802,8 +802,8 @@ function chatHermesQuestionAction(name, body, actor, pending, session) {
   const { sameApprovalBinding } = require('./approval-binding');
   // The target host independently opts in; a shared peer credential cannot
   // transfer the mini's policy authorization to this host.
-  if (hermesPolicy.get()?.approvals?.omarReply !== 'questions') return actionResult(403, { error: 'question relay is off' });
-  if (body.basis !== 'omar_reply') return actionResult(403, { error: 'questions require Omar reply' });
+  if (hermesPolicy.get()?.approvals?.operatorReply !== 'questions') return actionResult(403, { error: 'question relay is off' });
+  if (body.basis !== 'operator_reply') return actionResult(403, { error: 'questions require operator reply' });
   const relayActor = actor.scope === 'hermes' ? actor : body.requestedBy;
   if (relayActor?.scope !== 'hermes' || typeof relayActor.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(relayActor.id)) {
     return actionResult(403, { error: 'invalid Hermes actor' });
@@ -1689,7 +1689,7 @@ function hermesAuditCalls(file = path.join(STATE_DIR, 'audit.jsonl')) {
       if (typeof row.chat === 'string' && /^(?:(?:mini|laptop):)?ck-[a-z0-9-]{1,40}$/.test(row.chat)) call.chat = row.chat;
       if (row.tool === 'cockpit_auto_restart' && typeof row.reason === 'string') call.reason = row.reason.slice(0, 240);
       if (['mini', 'laptop'].includes(row.host)) call.host = row.host;
-      if (['autonomous', 'omar_reply'].includes(row.basis)) call.basis = row.basis;
+      if (['autonomous', 'operator_reply'].includes(row.basis)) call.basis = row.basis;
       calls.push(call);
       if (calls.length > 50) calls.shift();
     }
@@ -1710,8 +1710,8 @@ function hermesActivity() {
     return [{ id: 'mini:' + entry.chat, state: ['idle', 'running', 'needs_you', 'ended', 'dead', 'stale'].includes(session?.state) ? session.state : 'unknown' }];
   });
   return { configured: !!policy, policy: policy ? {
-    autonomous: policy.approvals?.autonomous || 'readonly', omarReply: policy.approvals?.omarReply || 'off',
-    hideOmarPrompts: policy.privacy?.hideOmarPrompts !== false, omarDevChats: policy.prompting?.omarDevChats || 'refuse',
+    autonomous: policy.approvals?.autonomous || 'readonly', operatorReply: policy.approvals?.operatorReply || 'off',
+    hideOperatorPrompts: policy.privacy?.hideOperatorPrompts !== false, operatorDevChats: policy.prompting?.operatorDevChats || 'refuse',
     createsPerDay: policy.caps.createsPerDay, liveHermesChats: policy.caps.liveHermesChats,
     weeklyUsageStopPct: policy.caps.weeklyUsageStopPct,
   } : null, weeklyUsagePct: require('./hermes-policy.js').weeklyUsagePct(usageMod.readCache() || {}),
@@ -1731,7 +1731,7 @@ const { eventsExtraTool } = require('./mcp-events');
 const { PeerEvents } = require('./peer-events');
 const phase5bPeerOrigins = () => Object.fromEntries(require('./peers').loadPeerConfig(CONFIG, STATE_DIR, { readCredentials: false })
   .filter(peer => peer.url && peer.status !== 'disabled').map(peer => [peer.alias, peer.url]));
-const phase5bHideOmarPrompts = () => hermesPolicy.get()?.privacy?.hideOmarPrompts !== false;
+const phase5bHideOperatorPrompts = () => hermesPolicy.get()?.privacy?.hideOperatorPrompts !== false;
 const phase5bExtraTools = [eventsExtraTool({ getEvents: () => hermesEvents, stateDir: STATE_DIR,
   localHost: () => CONFIG.hostId, pairHost: () => CONFIG.pairHost, peerOrigins: phase5bPeerOrigins,
   readMaxChars: () => hermesPolicy.get()?.readMaxChars || 12000 })];
@@ -2028,7 +2028,7 @@ function createHermesGateway(peers, ledger, getPolicy = () => null) {
       if (approve) {
         const evidence = await peers.forward(alias, { method: 'GET', route: `/api/chats/${approve[1]}/mcp`,
           query: { view: 'status', owned: ledger.owns(who.id, alias, approve[1]) ? '1' : '0', hide: '1',
-            ...(getPolicy()?.approvals?.omarReply === 'questions' ? { questions: '1' } : {}) }, requestedBy: who });
+            ...(getPolicy()?.approvals?.operatorReply === 'questions' ? { questions: '1' } : {}) }, requestedBy: who });
         if (evidence.status !== 200) return { status: evidence.status, body: [503, 504].includes(evidence.status)
           ? { error: alias + " offline; a permission prompt can't be re-verified" } : evidence.body };
         const pending = evidence.body?.pending;
@@ -2036,11 +2036,11 @@ function createHermesGateway(peers, ledger, getPolicy = () => null) {
             !require('./approval-binding').sameApprovalBinding(pending?.approvalBinding, body?.approvalBinding)) {
           return { status: 409, body: { error: 'prompt changed' } };
         }
-        // The laptop peer is read-only even when mini policy permits relaying Omar.
-        // Writes must be answered by Omar directly on the laptop's phone UI.
+        // The laptop peer is read-only even when mini policy permits relaying the operator.
+        // Writes must be answered by the operator directly on the laptop's phone UI.
         if (pending?.kind === 'question') {
-          if (getPolicy()?.approvals?.omarReply !== 'questions' || body?.basis !== 'omar_reply') {
-            return { status: 403, body: { error: 'question relay requires Omar reply and questions policy' } };
+          if (getPolicy()?.approvals?.operatorReply !== 'questions' || body?.basis !== 'operator_reply') {
+            return { status: 403, body: { error: 'question relay requires operator reply and questions policy' } };
           }
         } else if (!pending || pending.kind === 'unparsed' || !pending.commandExact || !pending.autonomous?.eligible) {
           return { status: 403, body: { error: 'laptop peer approvals are read-only; answer directly on the laptop /m approval link' } };
@@ -2077,7 +2077,7 @@ const hermesAdapters = {
     try {
       const config = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'config.json'), 'utf8'));
       return Object.fromEntries(Object.entries(config.peerPolicy?.workspaces || {})
-        .filter(([alias, value]) => ['client-os', 'pixel-saas', 'cockpit', 'automation'].includes(alias) && typeof value === 'string')
+        .filter(([alias, value]) => ['example-app', 'pixel-saas', 'cockpit', 'automation'].includes(alias) && typeof value === 'string')
         .map(([alias, value]) => [alias, { host: 'laptop', path: value.replace(/^~(?=\/|$)/, os.homedir()) }]));
     } catch (_) { return {}; }
   },
@@ -2352,7 +2352,7 @@ const requestHandler = async (req, res) => {
       (mutationPaths.has(parsed.pathname) || isChatPath || parsed.pathname.startsWith('/api/approvals') || parsed.pathname.startsWith('/api/peers/'))) || (['GET', 'POST'].includes(req.method) && parsed.pathname === '/pair'))) {
     const actor = requestActor;
     const device = pairedDevice(req);
-    const chatRoute = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|upload|wrap|resume))?)?$/);
+    const chatRoute = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|ticket|upload|wrap|resume))?)?$/);
     const peerAuditPath = parsed.pathname.startsWith('/api/peers/') && !/^\/api\/peers\/(?:queue\/[0-9a-f-]{36}(?:\/release)?|[a-z][a-z0-9-]{0,15}\/(?:sessions|chats(?:\/ck-[a-z0-9-]{1,40}(?:\/[a-z-]+)?)?|approvals\/[0-9a-f-]{36}))$/.test(parsed.pathname)
       ? '/api/peers/:invalid' : parsed.pathname;
     const auditPath = isChatPath && !chatRoute ? '/api/chats/:invalid' : peerAuditPath;
@@ -2901,8 +2901,10 @@ document.getElementById('reopen').addEventListener('click', event => {
   }
 
   if (parsed.pathname.startsWith('/api/chats')) {
-    if (!isPeer && !requireUiToken(req, res, true)) return;
-    const jm = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|upload|wrap|resume))?)?$/);
+    const jm = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|ticket|upload|wrap|resume))?)?$/);
+    const ticketed = !isPeer && jm && jm[2] === 'file' && req.method === 'GET' && (isLocal(req) || isPairedDevice(req))
+      && chatFilesMod.ticketValid(jm[1], parsed.searchParams);
+    if (!isPeer && !ticketed && !requireUiToken(req, res, true)) return;
     if (!jm) { res.writeHead(404); return res.end(); }
     const name = jm[1], action = jm[2];
     const json = (code, obj, headers) => {
@@ -2971,7 +2973,7 @@ document.getElementById('reopen').addEventListener('click', event => {
         const turns = (p && knownTranscriptPaths().has(p)) ? transcriptMod.parseTranscript(p) : [];
         return json(200, turns);
       }
-      if (req.method === 'GET' && name && (action === 'files' || action === 'file')) {
+      if (req.method === 'GET' && name && ['files', 'file', 'ticket'].includes(action)) {
         const safeHeaders = { 'X-Content-Type-Options': 'nosniff' };
         const chat = controlledChat(name);
         if (chat && chat.mediated) return action === 'files' ? json(200, [], safeHeaders) : json(404, { error: 'file not found' }, safeHeaders);
@@ -2982,15 +2984,26 @@ document.getElementById('reopen').addEventListener('click', event => {
         // No recorded cwd means no project root: never fall back to the server's own directory.
         const cwd = session.cwd || (chat && chat.cwd) || '';
         const roots = chatFilesMod.extraRoots(CONFIG);
+        // A chat's uploads belong to its own transcript only: another chat's route cannot borrow them.
+        const ownsTranscript = (chat && chat.transcriptPath === p) || session.chatName === name;
+        const uploadsDir = ownsTranscript ? path.join(STATE_DIR, 'uploads', name) : '';
         if (action === 'files') {
-          const { files, total } = await chatFilesMod.listChatFiles(p, cwd, roots);
+          const { files, total } = await chatFilesMod.listChatFiles(p, cwd, roots, uploadsDir);
           // Only a cut list says how many there were; the count includes paths that were then omitted.
           return json(200, files, total > chatFilesMod.LIST_CAP ? { ...safeHeaders, 'X-Files-Total': String(total) } : safeHeaders);
         }
-        const r = await chatFilesMod.readChatFile(p, cwd, roots, parsed.searchParams.get('file') || '', parsed.searchParams.get('download') === '1');
-        if (r.status !== 200) return json(r.status, { error: r.error }, safeHeaders);
-        res.writeHead(200, r.headers);
-        return res.end(r.data);
+        const file = parsed.searchParams.get('file') || '';
+        if (action === 'ticket') {
+          const ticket = await chatFilesMod.mintTicket(name, p, cwd, roots, file, uploadsDir);
+          return ticket ? json(200, { ticket }, safeHeaders) : json(404, { error: 'file not found' }, safeHeaders);
+        }
+        const r = await chatFilesMod.readChatFile(p, cwd, roots, file, parsed.searchParams.get('download') === '1', { uploadsDir, range: req.headers.range });
+        if (r.error) return json(r.status, { error: r.error }, { ...safeHeaders, ...r.headers });
+        res.writeHead(r.status, r.headers);
+        if (!r.stream) return res.end(r.data);
+        res.on('close', () => r.stream.destroy());
+        r.stream.on('error', () => res.destroy());
+        return r.stream.pipe(res);
       }
       if (req.method === 'POST' && name && action === 'input') {
         return readBody(req, async (body, bodyError) => {
@@ -3076,7 +3089,7 @@ document.getElementById('reopen').addEventListener('click', event => {
         const r = chatKillAction(name, tapActor());
         return json(r.status, r.body);
       }
-      if (name && (action === 'files' || action === 'file')) {
+      if (name && ['files', 'file', 'ticket'].includes(action)) {
         return json(405, { error: 'method not allowed' }, { 'X-Content-Type-Options': 'nosniff' });
       }
       res.writeHead(405); return res.end();
@@ -3336,7 +3349,7 @@ server.listen(PORT, '127.0.0.1', () => {
 // Shared source construction keeps production and gated E2E observation aligned.
 function phase5bCreateSources() {
   return new EventSources({ stateDir: STATE_DIR, approvals, events: hermesEvents, pairHost: CONFIG.pairHost,
-    peers: CONFIG.hostId === 'mini' ? peers : undefined, hideOmarPrompts: phase5bHideOmarPrompts,
+    peers: CONFIG.hostId === 'mini' ? peers : undefined, hideOperatorPrompts: phase5bHideOperatorPrompts,
     hermesActorIds: () => {
       try { return scopedTokens.snapshot().filter(row => row.scope === 'hermes').map(row => row.id); }
       catch (error) { if (error.code === 'ENOENT') return []; throw error; }
@@ -3392,7 +3405,7 @@ function startBackgroundWork() {
         if (!phase5bHostValid()) return;
         hermesEvents = new HermesEvents({ stateDir: STATE_DIR, host: CONFIG.hostId, config: CONFIG,
           onSourceEvent: event => telegramService?.handleEvent(event),
-          hideOmarPrompts: phase5bHideOmarPrompts, peerOrigins: phase5bPeerOrigins,
+          hideOperatorPrompts: phase5bHideOperatorPrompts, peerOrigins: phase5bPeerOrigins,
           ...(phase5bTestOptions.now ? { now: phase5bTestOptions.now } : {}) });
       }
       // Preinitialize only for E2E overrides; production retains the original

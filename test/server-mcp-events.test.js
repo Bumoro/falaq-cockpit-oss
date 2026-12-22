@@ -60,12 +60,12 @@ test('real /mcp registers, authenticates, leases, audits and rate-limits cockpit
       }
       assert.fail('privacy observer did not emit');
     };
-    fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify([{ name: 'ck-ui-private', title: 'Omar private prompt', createdBy: { scope: 'ui' }, promptUndelivered: true }]));
+    fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify([{ name: 'ck-ui-private', title: 'Alex private prompt', createdBy: { scope: 'ui' }, promptUndelivered: true }]));
     assert.equal((await observed('ck-ui-private')).data.title, 'ck-ui-private');
-    policy.privacy.hideOmarPrompts = false;
+    policy.privacy.hideOperatorPrompts = false;
     fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 });
-    fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify([{ name: 'ck-ui-visible', title: 'Omar opted in', createdBy: { scope: 'ui' }, promptUndelivered: true }]));
-    assert.equal((await observed('ck-ui-visible')).data.title, 'Omar opted in');
+    fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify([{ name: 'ck-ui-visible', title: 'Alex opted in', createdBy: { scope: 'ui' }, promptUndelivered: true }]));
+    assert.equal((await observed('ck-ui-visible')).data.title, 'Alex opted in');
     policy.caps.callsPerMinute = 1;
     fs.writeFileSync(path.join(dir, 'hermes-policy.json'), JSON.stringify(policy), { mode: 0o600 });
     const limited = await call();
