@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const chats = require('./chats.js');
 const transcript = require('./transcript.js');
+const { isCommand } = require('./slash-commands.js');
 
 const REFRESH_MS = 10 * 60 * 1000;
 const LOCAL_TIMEOUT_MS = 15000;
@@ -17,7 +18,7 @@ function cleanPrompt(value) {
 
 function substantive(value) {
   const text = cleanPrompt(value);
-  return /[\p{L}\p{N}]{3}/u.test(text) ? text : '';
+  return /[\p{L}\p{N}]{3}/u.test(text) && !isCommand(text) ? text : '';
 }
 
 function promptsForSession(session) {

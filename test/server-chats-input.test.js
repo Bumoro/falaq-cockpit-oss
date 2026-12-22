@@ -26,6 +26,10 @@ if (args[0] === 'capture-pane' && fs.existsSync(${JSON.stringify(path.join(state
 if (args[0] === 'capture-pane') console.log(fs.existsSync(${JSON.stringify(path.join(state, 'pane'))}) ? fs.readFileSync(${JSON.stringify(path.join(state, 'pane'))}, 'utf8') : '──────\\n❯ \\n──────\\n? for shortcuts');
 if ((args[0] === 'paste-buffer' || (args[0] === 'send-keys' && args.includes('-l'))) && fs.existsSync(${JSON.stringify(path.join(state, 'after-paste'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-paste'))}, ${JSON.stringify(path.join(state, 'pane'))});
 if (args[0] === 'paste-buffer' && fs.existsSync(${JSON.stringify(path.join(state, 'fail-paste'))})) process.exit(1);
+if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && fs.existsSync(${JSON.stringify(path.join(state, 'after-enter'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-enter'))}, ${JSON.stringify(path.join(state, 'pane'))});
+if (args[0] === 'send-keys' && args.at(-1) === 'Escape' && fs.existsSync(${JSON.stringify(path.join(state, 'after-escape'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-escape'))}, ${JSON.stringify(path.join(state, 'pane'))});
+if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && fs.existsSync(${JSON.stringify(path.join(state, 'after-enter-session'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-enter-session'))}, ${JSON.stringify(path.join(state, 'sessions', 'ck-input.json'))});
+if (args[0] === 'send-keys' && args.at(-1) === 'q' && fs.existsSync(${JSON.stringify(path.join(state, 'after-q'))})) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400); fs.copyFileSync(${JSON.stringify(path.join(state, 'after-q'))}, ${JSON.stringify(path.join(state, 'pane'))}); }
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([
     { name: 'ck-input', provider: 'claude', pendingPrompt: 'old prompt' },
@@ -63,7 +67,8 @@ if (args[0] === 'paste-buffer' && fs.existsSync(${JSON.stringify(path.join(state
   const post = (route, body, headers = {}) => fetch(base + route, { method: 'POST',
     headers: { 'x-cockpit-token': token, 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const events = () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
-  return { state, log, post, events };
+  const request = (route, options = {}) => fetch(base + route, { ...options, headers: { 'x-cockpit-token': token, ...options.headers } });
+  return { state, log, post, events, request };
 }
 
 test('paste input preserves bytes, uses a private temporary file and bracketed paste, then submits once', async t => {
@@ -477,4 +482,255 @@ test('V44: an Ollama chat stores a long message whole; a peer reaches it only by
   // peers.js turns every plain message to another Mac into a paste.
   const pasted = await post('/api/chats/ck-mediated/input', { text: 'hi', mode: 'paste' });
   assert.equal(pasted.status, 400);
+});
+
+test('a Claude slash command closes the command menu with Escape before Enter, and is never queued', async t => {
+  const { state, post, events } = await fixture(t);
+  const keys = () => events().filter(e => ['send-keys', 'paste-buffer'].includes(e.args[0])).map(e => e.args[0] === 'paste-buffer' ? (e.args.includes('-p') ? 'paste -p' : 'paste') : e.args.at(-1));
+  for (const body of [{ text: '/compact' }, { text: '/model sonnet', mode: 'paste' }, { text: ' /clear\n', queue: true }]) {
+    fs.rmSync(path.join(state, 'tmux.jsonl'), { force: true });
+    const r = await post('/api/chats/ck-input/input', body);
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, queued: false }, 'ran now, not queued');
+    assert.deepEqual(keys(), ['paste', 'Escape', 'Enter']);
+    assert.equal(events().find(e => e.args[0] === 'load-buffer').text, body.text.trim());
+  }
+  fs.rmSync(path.join(state, 'tmux.jsonl'), { force: true });
+  assert.equal((await post('/api/chats/ck-input/input', { text: '/compact\nkeep the plan', mode: 'paste' })).status, 200);
+  assert.deepEqual(keys(), ['paste -p', 'Enter'], 'several lines stay a plain paste');
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running' }));
+  fs.rmSync(path.join(state, 'tmux.jsonl'), { force: true });
+  for (const body of [{ text: '/context', queue: true }, { text: '/context' }]) {
+    const r = await post('/api/chats/ck-input/input', body);
+    assert.equal(r.status, 409);
+    assert.deepEqual(await r.json(), { error: 'busy', state: 'running', detail: 'command' });
+  }
+  assert.deepEqual(keys(), []);
+  assert.equal((await post('/api/chats/ck-input/input', { text: 'plain text', queue: true })).status, 200, 'plain text still queues');
+  const attached = await post('/api/chats/ck-input/input', { text: '/w/a.png what is this?', queue: true });
+  assert.equal(attached.status, 200, 'a message that starts with an attached file path still queues');
+  assert.deepEqual(await attached.json(), { ok: true });
+});
+
+test('a slash command keeps its mode limits: refused whole, before any key, never cut', async t => {
+  const { post, events } = await fixture(t);
+  const long = '/ship ' + 'a'.repeat(4001);
+  assert.equal((await post('/api/chats/ck-input/input', { text: long })).status, 413);
+  assert.equal((await post('/api/chats/ck-input/input', { text: '/ship ' + 'é'.repeat(16400), mode: 'paste' })).status, 413);
+  assert.equal(events().some(e => ['load-buffer', 'paste-buffer', 'send-keys'].includes(e.args[0])), false);
+  assert.equal((await post('/api/chats/ck-input/input', { text: long, mode: 'paste' })).status, 200);
+  assert.equal(events().find(e => e.args[0] === 'load-buffer').text, long, 'a long paste-mode command goes whole');
+});
+
+test('a panel a command opens comes back with the reply; later sends name it; Close sends one Escape', async t => {
+  const { state, post, events } = await fixture(t);
+  const panels = path.join(__dirname, 'fixtures', 'panels');
+  const idle = fs.readFileSync(path.join(panels, 'cost-closed-v2.1.355.txt'), 'utf8');
+  fs.writeFileSync(path.join(state, 'pane'), idle);
+  fs.copyFileSync(path.join(panels, 'cost-v2.1.355.txt'), path.join(state, 'after-enter'));
+  const ran = await post('/api/chats/ck-input/input', { text: '/cost' });
+  assert.equal(ran.status, 200);
+  const body = await ran.json();
+  assert.equal(body.queued, false);
+  assert.match(body.panel.text, /Estimated cost/);
+  fs.rmSync(path.join(state, 'after-enter'));
+  for (const text of ['hello', '/context']) {
+    const r = await post('/api/chats/ck-input/input', { text, queue: text === 'hello' });
+    assert.equal(r.status, 409);
+    const refused = await r.json();
+    assert.equal(refused.error, 'panel open', text);
+    assert.match(refused.panel.hint, /esc to close/);
+  }
+  fs.writeFileSync(path.join(state, 'after-escape'), idle);
+  fs.rmSync(path.join(state, 'tmux.jsonl'), { force: true });
+  const closed = await post('/api/chats/ck-input/panel', {});
+  assert.equal(closed.status, 200);
+  assert.deepEqual(await closed.json(), { ok: true, panel: null });
+  assert.deepEqual(events().filter(e => e.args[0] === 'send-keys').map(e => e.args.at(-1)), ['Escape']);
+  assert.equal((await post('/api/chats/ck-input/panel', {})).status, 409, 'nothing to close');
+  assert.equal((await post('/api/chats/ck-input/input', { text: 'hello' })).status, 200);
+});
+
+test('a dialog on a chat that needs you is never called a panel or closed', async t => {
+  const { state, post, events } = await fixture(t);
+  fs.copyFileSync(path.join(__dirname, 'fixtures', 'panels', 'cost-v2.1.355.txt'), path.join(state, 'pane'));
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'needs_you' }));
+  const r = await post('/api/chats/ck-input/input', { text: 'hello' });
+  assert.equal(r.status, 409);
+  assert.notEqual((await r.json()).error, 'panel open');
+  assert.equal((await post('/api/chats/ck-input/panel', {})).status, 409);
+  assert.equal(events().some(e => e.args[0] === 'send-keys'), false);
+});
+
+const panelFixture = name => path.join(__dirname, 'fixtures', 'panels', name + '-v2.1.355.txt');
+const sentKeys = events => events().filter(e => ['send-keys', 'paste-buffer'].includes(e.args[0])).map(e => e.args[0] === 'paste-buffer' ? 'paste' : e.args.at(-1));
+
+test('a panel that opens after the first look stops a queued send before Enter', async t => {
+  const { state, post, events } = await fixture(t);
+  fs.copyFileSync(panelFixture('cost-closed'), path.join(state, 'pane'));
+  fs.copyFileSync(panelFixture('add-dir'), path.join(state, 'after-paste'));
+  const r = await post('/api/chats/ck-input/input', { text: 'hello', queue: true });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, 'panel open');
+  assert.equal(sentKeys(events).includes('Enter'), false);
+});
+
+test('a dialog that follows a command is never returned as a panel', async t => {
+  const { state, post } = await fixture(t);
+  fs.copyFileSync(panelFixture('cost-closed'), path.join(state, 'pane'));
+  fs.copyFileSync(path.join(__dirname, 'fixtures', 'dialogs', 'bash-v2.1.341.txt'), path.join(state, 'after-enter'));
+  fs.writeFileSync(path.join(state, 'after-enter-session'), JSON.stringify({ sessionId: 'ck-input', chatName: 'ck-input', state: 'needs_you', lastActivityAt: Date.now() }));
+  const r = await post('/api/chats/ck-input/input', { text: '/ship' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).panel, undefined);
+});
+
+test('Close looks again inside the terminal lane: a key ahead of it that closed the panel means no Escape', async t => {
+  const { state, post, events } = await fixture(t);
+  fs.copyFileSync(panelFixture('cost'), path.join(state, 'pane'));
+  fs.copyFileSync(panelFixture('cost-closed'), path.join(state, 'after-q'));
+  const term = post('/api/chats/ck-input/term', { t: 'text', v: 'q' });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const close = await post('/api/chats/ck-input/panel', {});
+  assert.equal((await term).status, 200);
+  assert.equal(close.status, 409);
+  assert.equal((await close.json()).error, 'no panel');
+  assert.equal(sentKeys(events).includes('Escape'), false);
+});
+
+test('a "/name" line is never queued, known or not; a real path still queues; queued pastes keep the draft refusal', async t => {
+  const { state, post, events } = await fixture(t);
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running' }));
+  for (const text of ['/co', '/tmp notes for later', '/compact']) {
+    const r = await post('/api/chats/ck-input/input', { text, queue: true });
+    assert.equal(r.status, 409, text);
+    assert.deepEqual(await r.json(), { error: 'busy', state: 'running', detail: 'command' }, text);
+  }
+  assert.equal(events().some(e => ['load-buffer', 'paste-buffer', 'send-keys'].includes(e.args[0])), false);
+  for (const text of ['/Users/x/a.png hello', '/w/a.png']) {
+    const r = await post('/api/chats/ck-input/input', { text, queue: true });
+    assert.equal(r.status, 200, text);
+    assert.deepEqual(await r.json(), { ok: true });
+  }
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'idle' }));
+  fs.writeFileSync(path.join(state, 'pane'), '──────\n❯ Alex unsent draft\n──────\n? for shortcuts');
+  fs.rmSync(path.join(state, 'tmux.jsonl'), { force: true });
+  const r = await post('/api/chats/ck-input/input', { text: '/tmp notes', mode: 'paste', queue: true });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).error, 'draft present');
+  assert.equal(events().some(e => ['load-buffer', 'paste-buffer', 'send-keys'].includes(e.args[0])), false);
+});
+
+test('Close never answers a permission prompt, even with an idle hook; two Closes send one Escape', async t => {
+  const { state, post, events } = await fixture(t);
+  fs.copyFileSync(path.join(__dirname, 'fixtures', 'dialogs', 'bash-v2.1.341.txt'), path.join(state, 'pane'));
+  assert.equal((await post('/api/chats/ck-input/panel', {})).status, 409);
+  assert.equal(sentKeys(events).includes('Escape'), false, 'a permission prompt is not a panel');
+  fs.copyFileSync(panelFixture('cost'), path.join(state, 'pane'));
+  fs.copyFileSync(panelFixture('cost-closed'), path.join(state, 'after-escape'));
+  const [a, b] = await Promise.all([post('/api/chats/ck-input/panel', {}), post('/api/chats/ck-input/panel', {})]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  assert.deepEqual(sentKeys(events).filter(key => key === 'Escape'), ['Escape']);
+});
+
+test('a local command leaves a chat with no turn yet ready for its first message', async t => {
+  const { state, post } = await fixture(t);
+  fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([{ name: 'ck-input', provider: 'claude' }]));
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ sessionId: 'ck-input', chatName: 'ck-input', state: 'running', startedAt: Date.now() - 5000, lastActivityAt: Date.now() }));
+  assert.equal((await post('/api/chats/ck-input/input', { text: '/context' })).status, 200);
+  const chat = JSON.parse(fs.readFileSync(path.join(state, 'chats.json'), 'utf8')).find(c => c.name === 'ck-input');
+  assert.equal(chat.firstPromptSentAt, undefined);
+  assert.equal(chat.lastSubmitAt, undefined);
+  assert.equal((await post('/api/chats/ck-input/input', { text: 'hello' })).status, 200, 'still unprompted: the first message goes');
+});
+
+test('default-mode text is classified as delivered: "/model\\nsonnet" is the command "/model sonnet"', async t => {
+  const { state, post, events } = await fixture(t);
+  const r = await post('/api/chats/ck-input/input', { text: '/model\nsonnet' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).queued, false);
+  assert.equal(events().find(e => e.args[0] === 'load-buffer').text, '/model sonnet');
+  assert.deepEqual(sentKeys(events), ['paste', 'Escape', 'Enter']);
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running' }));
+  const busy = await post('/api/chats/ck-input/input', { text: '/model\nsonnet', queue: true });
+  assert.equal(busy.status, 409);
+  assert.equal((await busy.json()).detail, 'command');
+  const paste = await post('/api/chats/ck-input/input', { text: '/compact\nkeep the plan', mode: 'paste', queue: true });
+  assert.equal(paste.status, 200, 'a genuine multi-line paste stays a paste');
+});
+
+test('the panel route is UI only: a bearer gets 403, other methods 405, the UI gets the redacted text', async t => {
+  const { state, request } = await fixture(t);
+  fs.copyFileSync(panelFixture('config'), path.join(state, 'pane'));
+  const ui = await (await request('/api/chats/ck-input/panel')).json();
+  assert.match(ui.panel.text, /Use custom API key: \[redacted\]|Use custom API key:/);
+  assert.doesNotMatch(ui.panel.text, /sk-ant-dummy/);
+  assert.equal((await request('/api/chats/ck-input/panel', { headers: { authorization: 'Bearer x' } })).status, 403);
+  assert.equal((await request('/api/chats/ck-input/panel', { method: 'DELETE' })).status, 405);
+});
+
+test('one panel rule for queued sends and the panel route: a fresh chat and a just-resumed chat count', async t => {
+  const { state, post, events, request } = await fixture(t);
+  const write = (chat, session) => {
+    fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([{ name: 'ck-input', provider: 'claude', ...chat }]));
+    fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ sessionId: 'ck-input', chatName: 'ck-input', lastActivityAt: Date.now(), ...session }));
+  };
+  write({}, { state: 'running', startedAt: Date.now() - 5000 });
+  fs.copyFileSync(panelFixture('add-dir'), path.join(state, 'pane'));
+  const queued = await post('/api/chats/ck-input/input', { text: 'hello', queue: true });
+  assert.equal(queued.status, 409);
+  assert.equal((await queued.json()).error, 'panel open');
+  assert.equal(events().some(e => ['load-buffer', 'paste-buffer', 'send-keys'].includes(e.args[0])), false, 'nothing reaches the panel');
+  const resumedAt = Date.now() - 10000;
+  write({ resumedAt, firstPromptSentAt: resumedAt - 60000 }, { state: 'running', startedAt: resumedAt, promptCount: 5, lastPrompt: 'earlier', lastPromptAt: resumedAt - 60000, lastTool: 'Bash' });
+  fs.copyFileSync(panelFixture('model'), path.join(state, 'pane'));
+  assert.match((await (await request('/api/chats/ck-input/panel')).json()).panel?.hint || '', /esc to cancel/, 'a panel right after resume');
+  write({ resumedAt }, { state: 'running', startedAt: resumedAt, lastPromptAt: Date.now() - 1000, lastPrompt: 'now' });
+  assert.equal((await (await request('/api/chats/ck-input/panel')).json()).panel, null, 'a turn of this launch is running: not a panel');
+});
+
+test('the commands route is UI only', async t => {
+  const { request } = await fixture(t);
+  assert.equal((await request('/api/chats/ck-input/commands')).status, 200);
+  assert.equal((await request('/api/chats/ck-input/commands', { headers: { authorization: 'Bearer x' } })).status, 403);
+  assert.equal((await request('/api/chats/ck-input/commands', { method: 'POST' })).status, 405);
+});
+
+test('a local command keeps an undelivered first message and its recovery card', async t => {
+  const { state, post } = await fixture(t);
+  fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([{ name: 'ck-input', provider: 'claude', pendingPrompt: 'the first message', promptUndelivered: true }]));
+  assert.equal((await post('/api/chats/ck-input/input', { text: '/context' })).status, 200);
+  const chat = JSON.parse(fs.readFileSync(path.join(state, 'chats.json'), 'utf8')).find(c => c.name === 'ck-input');
+  assert.equal(chat.pendingPrompt, 'the first message');
+  assert.equal(chat.promptUndelivered, true);
+});
+
+test('control characters are dropped before a line is classified, as they are on delivery', async t => {
+  const { state, post } = await fixture(t);
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running' }));
+  const r = await post('/api/chats/ck-input/input', { text: '\u0007/compact', queue: true });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).detail, 'command');
+});
+
+test('a startup question is never a panel: no card, no Close, no Escape', async t => {
+  const { state, post, events, request } = await fixture(t);
+  // Hook state that would otherwise read as a fresh chat; no session id yet, as before a real SessionStart.
+  fs.writeFileSync(path.join(state, 'chats.json'), JSON.stringify([{ name: 'ck-input', provider: 'claude', createdAt: Date.now() - 10000, startupQuestion: Date.now() }]));
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running', startedAt: Date.now() - 5000 }));
+  const trust = path.join(__dirname, 'fixtures', 'dialogs', 'trust-v2.1.341.txt');
+  assert.ok(require('../pane-segments.js').claudePanel(fs.readFileSync(trust, 'utf8')), 'the trust dialog has the panel grammar');
+  fs.copyFileSync(trust, path.join(state, 'pane'));
+  assert.equal((await (await request('/api/chats/ck-input/panel')).json()).panel, null);
+  assert.equal((await post('/api/chats/ck-input/panel', {})).status, 409);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(state, 'chats.json'), 'utf8'))[0].startupQuestion, 'still at its startup question');
+  assert.equal(sentKeys(events).includes('Escape'), false);
+});
+
+test('a paste is classified after its control bytes go: "/com\\rpact" is the command /compact', async t => {
+  const { state, post } = await fixture(t);
+  fs.writeFileSync(path.join(state, 'sessions', 'ck-input.json'), JSON.stringify({ chatName: 'ck-input', state: 'running' }));
+  const r = await post('/api/chats/ck-input/input', { text: '/com\rpact', mode: 'paste', queue: true });
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).detail, 'command');
 });

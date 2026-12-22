@@ -40,6 +40,7 @@ function ckPage({ respond = () => ({}), files = ORDER, extra = {}, storage = new
 class El {
   constructor(attrs = {}, parent = null) { this.dataset = { ...(attrs.dataset || {}) }; this.attrs = {}; this.parent = parent; this.value = attrs.value || ''; this.innerHTML = ''; this.hidden = false; this.disabled = false; this.textContent = ''; this.placeholder = ''; this.checked = !!attrs.checked; this.children = attrs.children || {}; this.classList = { toggle() {} }; this.matchesSel = attrs.matches || []; }
   setAttribute(k, v) { this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
   getAttribute(k) { return this.attrs[k] ?? null; }
   closest(sel) { for (let el = this; el; el = el.parent) if (el.matchesSel.includes(sel)) return el; return null; }
   querySelector(sel) { return this.children[sel] || null; }

@@ -558,7 +558,7 @@ function inputCheck(name, actor, queue, recovery = null) {
   catch (e) { if (e.conflict) return e.conflict; throw e; }
   const answeredRecovery = recovery !== null && answerRecoveryId(snapshot) === recovery;
   if (recovery !== null && !answeredRecovery) return { error: 'busy', state: snapshot.state };
-  return require('./input-policy').checkInput({ ...snapshot, answeredRecovery });
+  return require('./input-policy').checkInput({ ...snapshot, answeredRecovery }) || queuedPanelConflict(snapshot);
 }
 function requireInputReady(name, actor, queue, recovery = null) {
   const conflict = inputCheck(name, actor, queue, recovery);
@@ -582,6 +582,8 @@ async function prepareInput(name, actor, queue) {
       const draft = { error: 'draft present' };
       throw Object.assign(new Error(draft.error), { status: 409, conflict: draft });
     }
+    const panel = queuedPanelConflict(first);
+    if (panel) throw Object.assign(new Error(panel.error), { status: 409, conflict: panel });
     return null;
   }
   const recovery = answerRecoveryId(first);
@@ -595,6 +597,25 @@ async function prepareInput(name, actor, queue) {
     if (answerRecoveryId(second) === recovery && ready(second)) return recovery;
   }
   throw Object.assign(new Error(conflict.error), { status: 409, conflict });
+}
+// A queued send skips the busy check, so an open panel refuses it, read from the same look as the other checks.
+// Only an idle chat's panel counts: a permission or question dialog comes with needs_you.
+function queuedPanelConflict(snapshot) {
+  const panel = snapshot.actor === 'ui' && snapshot.queue === true && panelFromSnapshot(snapshot);
+  return panel ? { error: 'panel open', panel } : null;
+}
+// A panel a slash command opened (/cost, /config, /model ...), read from one look. Hooks stay idle for it, or still
+// "running" when this launch has had no turn yet (as input-policy counts it, resumed chats included). A permission
+// prompt, a bound question, a changed hook or a settling start never counts, whatever the hook says.
+function panelFromSnapshot(snapshot) {
+  const session = snapshot.session || {}, chat = snapshot.chat || {}, resumedAt = Number(chat.resumedAt) || 0;
+  const noTurn = resumedAt ? !(Number(session.lastPromptAt) > resumedAt) && !(Number(chat.lastSubmitAt) > resumedAt)
+    : !chat.firstPromptSentAt && !session.lastPrompt && !(Number(session.promptCount) > 0) && !session.lastTool;
+  // A startup question (trust, theme ...) is the settle loop's, never a closable panel.
+  const ready = !chat.startupQuestion && (snapshot.state === 'idle' || (snapshot.state === 'running' && !snapshot.settling && noTurn));
+  if ((snapshot.provider || 'claude') !== 'claude' || !ready || snapshot.hookChanged ||
+    snapshot.pending.kind === 'permission' || snapshot.pending.promptId) return null;
+  return require('./pane-segments').claudePanel(snapshot.pane);
 }
 
 
@@ -649,6 +670,7 @@ function chatOwnershipError(name, actor) {
   return null;
 }
 async function chatInputAction(name, body, actor) {
+  let command = false;
   try {
     if (answeringChats.has(name)) return actionResult(409, { error: 'answers in progress' });
     if (actor.scope !== 'ui') body = { ...body, text: require('./hermes-actions').validateAutomationText(body.text || '', { scope: actor.scope }) };
@@ -672,6 +694,18 @@ async function chatInputAction(name, body, actor) {
     }
     const inputActor = actor.scope === 'ui' ? 'ui' : actor;
     if (actor.deadline != null && !(Date.now() <= actor.deadline)) return actionResult(409, { error: 'request expired' });
+    // A single line starting "/name" is a command: typed on an idle chat only, never queued (some, like /model,
+    // open a dialog inside a running turn, and a queued "/co" can become "/copy").
+    // Classified as delivered: default mode flattens new lines (sendInput), a paste drops every control byte but
+    // the new line (pasteInput, \r included); tabs become spaces as sendCommand types them.
+    const raw = String(body.text ?? '');
+    const line = (body.mode === 'paste' ? raw : raw.replace(/[\r\n]+/g, ' ')).replace(/\t/g, ' ').replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, '').trim();
+    command = (chat?.provider || 'claude') === 'claude' && require('./slash-commands').isCommand(line) && !/[\r\n]/.test(line);
+    if (command) {
+      // Cutting a command would run it with the wrong arguments.
+      if (body.mode === 'paste' ? Buffer.byteLength(line, 'utf8') > chatsMod.MAX_PASTE_BYTES : line.length > chatsMod.MAX_INPUT_CHARS) return actionResult(413, { error: 'too long' });
+      body = { ...body, queue: false };
+    }
     const recovery = await prepareInput(name, inputActor, body.queue);
     // Automation preflight refuses an existing draft. After our paste, keep
     // the same answer binding and fresh dialog/footer checks before Enter.
@@ -679,18 +713,69 @@ async function chatInputAction(name, body, actor) {
     const beforeEnter = () => { live(); requireInputReady(name, inputActor, body.queue, recovery); live(); };
     beforeEnter();
     if (body.checkOnly === true) return actionResult(200, { ok: true });
-    if (body.mode === 'paste') chatsMod.pasteInput(name, body.text || '', { forceAppend: actor.scope === 'ui' && body.forceAppend === true, beforeEnter });
+    let panel = null;
+    if (command) panel = await chatsMod.sendCommand(name, line, { beforeEnter, provider: 'claude', settle: () => settleAfterCommand(name) });
+    else if (body.mode === 'paste') chatsMod.pasteInput(name, body.text || '', { forceAppend: actor.scope === 'ui' && body.forceAppend === true, beforeEnter });
     else chatsMod.sendInput(name, body.text || '', { beforeEnter, provider: chat?.provider, queued: inputActor === 'ui' && body.queue === true });
     // Manual input IS the recovery for a lost first prompt: clear the markers so the badge
     // goes away and /wrap is allowed again.
-    if (String(body.text || '').trim()) { try { chatsMod.clearPromptState(name); } catch (e) {} }
-    return actionResult(200, { ok: true });
+    // A local command is no turn: an undelivered first message keeps its recovery card.
+    if (!command && String(body.text || '').trim()) { try { chatsMod.clearPromptState(name); } catch (e) {} }
+    if (!command) return actionResult(200, { ok: true });
+    return actionResult(200, { ok: true, queued: false, ...(panel ? { panel: panelFor(actor, panel) } : {}) });
   } catch (e) {
-    if (e.conflict) return actionResult(409, e.conflict);
+    // A panel left open looks like a draft or a dialog to the input checks; tell the UI what it is.
+    // Other actors keep the base refusal (and its single capture).
+    const refusal = e.conflict?.error || (e.status === 409 ? e.message : '');
+    const panel = actor.scope === 'ui' && ['draft present', 'busy', 'approval pending'].includes(refusal) ? openPanel(name) : null;
+    if (panel) return actionResult(409, { error: 'panel open', panel: panelFor(actor, panel) });
+    if (e.conflict?.error === 'panel open') return actionResult(409, { error: 'panel open', panel: panelFor(actor, e.conflict.panel) });
+    if (e.conflict) return actionResult(409, command && e.conflict.error === 'busy' ? { ...e.conflict, detail: e.conflict.detail || 'command' } : e.conflict);
     const errorStatus = e && (e.statusCode || e.status);
     const status = [409, 413].includes(errorStatus) ? errorStatus : 400;
     return actionResult(status, { error: e.message, ...(status === 409 && e.message !== 'draft present' ? { busy: true } : {}) });
   }
+}
+// Panel text is raw screen: only the UI gets it, redacted like other screen text; other actors learn only that
+// one is open.
+function panelFor(actor, panel) {
+  return actor.scope === 'ui' ? { text: require('./mcp-output').redact(panel.text, { maxChars: 6000 }), hint: panel.hint } : true;
+}
+function openPanel(name) {
+  const chat = controlledChat(name);
+  if (!chat || chat.mediated || (chat.provider || 'claude') !== 'claude') return null;
+  try { return panelFromSnapshot(inputSnapshot(name, 'ui', false)); } catch (_) { return null; }
+}
+// After a command's Enter, wait (bounded) until Claude shows a panel or the same idle screen twice, so the reply
+// can carry the panel and the next send never meets a half-drawn screen.
+async function settleAfterCommand(name) {
+  const { claudePanel } = require('./pane-segments'), { idleFooter } = require('./input-policy');
+  let last = null;
+  for (const end = Date.now() + COMMAND_SETTLE_MS; Date.now() < end;) {
+    await new Promise(resolve => setTimeout(resolve, 120));
+    const pane = await chatsMod.screenAsync(name, 200).catch(() => '');
+    // A permission or question dialog looks the same; only an idle chat's is a panel.
+    if (claudePanel(pane)) return openPanel(name);
+    if (pane === last && idleFooter(pane)) return null;
+    last = pane;
+  }
+  return null;
+}
+const COMMAND_SETTLE_MS = 2000;
+// Close button: one Escape through the terminal lane, only while a panel is open on an idle chat.
+async function chatPanelCloseAction(name, deadline) {
+  if (answeringChats.has(name)) return actionResult(409, { error: 'answers in progress' });
+  // Looked at again inside the lane: keys ahead of it may have closed the panel or started a turn.
+  // The redraw wait stays inside the lane, so a second Close looks only after the first one's screen settled.
+  const after = await chatsMod.withTermLane(name, async send => {
+    if (answeringChats.has(name) || !openPanel(name)) return false;
+    await send({ t: 'key', v: 'Escape' }, { deadline });
+    await new Promise(resolve => setTimeout(resolve, 400));
+    // Some panels go back a level first (/config): the reply says whether one is still open.
+    return { panel: openPanel(name) };
+  });
+  if (!after) return actionResult(409, { error: 'no panel' });
+  return actionResult(200, { ok: true, panel: after.panel && panelFor({ scope: 'ui' }, after.panel) });
 }
 function chatApproveAction(name, body, actor) {
   try {
@@ -2352,7 +2437,7 @@ const requestHandler = async (req, res) => {
       (mutationPaths.has(parsed.pathname) || isChatPath || parsed.pathname.startsWith('/api/approvals') || parsed.pathname.startsWith('/api/peers/'))) || (['GET', 'POST'].includes(req.method) && parsed.pathname === '/pair'))) {
     const actor = requestActor;
     const device = pairedDevice(req);
-    const chatRoute = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|ticket|upload|wrap|resume))?)?$/);
+    const chatRoute = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|commands|panel|files|file|ticket|upload|wrap|resume))?)?$/);
     const peerAuditPath = parsed.pathname.startsWith('/api/peers/') && !/^\/api\/peers\/(?:queue\/[0-9a-f-]{36}(?:\/release)?|[a-z][a-z0-9-]{0,15}\/(?:sessions|chats(?:\/ck-[a-z0-9-]{1,40}(?:\/[a-z-]+)?)?|approvals\/[0-9a-f-]{36}))$/.test(parsed.pathname)
       ? '/api/peers/:invalid' : parsed.pathname;
     const auditPath = isChatPath && !chatRoute ? '/api/chats/:invalid' : peerAuditPath;
@@ -2901,7 +2986,7 @@ document.getElementById('reopen').addEventListener('click', event => {
   }
 
   if (parsed.pathname.startsWith('/api/chats')) {
-    const jm = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|files|file|ticket|upload|wrap|resume))?)?$/);
+    const jm = parsed.pathname.match(/^\/api\/chats(?:\/(ck-[a-z0-9-]{1,40})(?:\/(screen|cursor|frame|input|keys|approve|menu-key|answers|term|transcript|messages|commands|panel|files|file|ticket|upload|wrap|resume))?)?$/);
     const ticketed = !isPeer && jm && jm[2] === 'file' && req.method === 'GET' && (isLocal(req) || isPairedDevice(req))
       && chatFilesMod.ticketValid(jm[1], parsed.searchParams);
     if (!isPeer && !ticketed && !requireUiToken(req, res, true)) return;
@@ -2963,6 +3048,22 @@ document.getElementById('reopen').addEventListener('click', event => {
         const text = (p && knownTranscriptPaths().has(p)) ? transcriptMod.readTranscript(p) : '';
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         return res.end(text);
+      }
+      if (name && action === 'panel') {
+        if (!['GET', 'POST'].includes(req.method)) return json(405, { error: 'method not allowed' });
+        if (isPeer || req.headers.authorization !== undefined) return json(403, { error: 'human UI actor required' });
+        if (req.method === 'GET') { const panel = openPanel(name); return json(200, { panel: panel && panelFor({ scope: 'ui' }, panel) }); }
+        return readBody(req, async () => {
+          try { const r = await chatPanelCloseAction(name, deadline); json(r.status, r.body); }
+          catch (e) { if (!res.headersSent) json(e.expired ? 409 : 500, { error: e.expired ? 'request expired' : 'close failed' }); }
+        });
+      }
+      if (name && action === 'commands') {
+        if (req.method !== 'GET') return json(405, { error: 'method not allowed' });
+        if (isPeer || req.headers.authorization !== undefined) return json(403, { error: 'human UI actor required' });
+        const chat = controlledChat(name);
+        if (!chat || chat.mediated || (chat.provider || 'claude') !== 'claude') return json(200, []);
+        return json(200, require('./slash-commands').listCommands(chat.cwd));
       }
       if (req.method === 'GET' && name && action === 'messages') {
         const chat = controlledChat(name);

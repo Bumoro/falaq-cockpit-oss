@@ -1,0 +1,50 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;248mv2.1.355[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;248mOpus 5.6 · API Usage Billing[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;248m/Users/sample/pppppppppppppppppppppppppppppppppppppp/work[39m
+
+
+[38;5;248m[48;5;236m❯ [38;5;231mhello[39m
+[49m
+[38;5;231m⏺[39m ok
+
+[38;5;248m✻[39m [38;5;248mBaked for 0s · done 4:58 PM[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/resume[39m [49m
+[38;5;248m  ⎿  [39mResume cancelled
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/agents[39m
+[38;5;248m[49m  ⎿  [39mThe /agents wizard has been removed.
+
+     Ask Claude to create or update subagents for you (e.g. "create a code-reviewer subagent that ..."),
+     or edit the files directly:
+       • .claude/agents/       (this project)
+       • /Users/sample/pppppppppppppppppppppppppppppppppppppp/cfg/agents/     (all projects)
+
+     Docs: [94m]8;id=zu4zy1;https://code.claude.com/docs/en/sub-agents\https://code.claude.com/docs/en/sub-agents[39m]8;;\
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/mcp[39m
+[38;5;248m[49m  ⎿  [39mNo MCP servers loaded. If you just added one, restart Claude Code. If you declined a project's server, run [38;5;153mclaude mcp reset-project-choices[39m, then restart.
+     For config problems, run [38;5;153mclaude doctor[39m. To add one, run [38;5;153mclaude mcp --help[39m or see [94m]8;id=c415zw;https://code.claude.com/docs/en/mcp\https://code.claude.com/docs/en/mcp[39m]8;;\
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/memory[39m [49m
+[38;5;248m  ⎿  [39mClosed memory
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/model[39m [49m
+[38;5;248m  ⎿  [39mKept model as [38;5;153mOpus 5.6 (default)[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/effort[39m
+[38;5;248m[49m  ⎿  [39mCancelled
+
+
+
+
+
+
+
+
+
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ [7m [0m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;220m⏵⏵ auto mode on[38;5;248m (shift+tab to cycle)[39m

@@ -31,7 +31,7 @@ globalThis.CkComposer = (() => {
       els.send.classList?.toggle('queue', state.busy);
       els.input.placeholder = state.busy ? 'Message, sent when the chat is free' : 'Message';
     }
-    function typed() { saveDraft(opts.mac, opts.chat, els.input.value); }
+    function typed() { saveDraft(opts.mac, opts.chat, els.input.value); suggest(); }
     async function submit({ queue = state.busy } = {}) {
       const text = els.input.value.trim();
       if (!text || state.sending || state.uploading) return null;
@@ -42,8 +42,11 @@ globalThis.CkComposer = (() => {
       state.sending = false;
       if (r.ok) {
         if (els.input.value.trim() === text) { els.input.value = ''; els.chips.innerHTML = ''; }
-        saveDraft(opts.mac, opts.chat, els.input.value);
-        showError(queue && r.body.queued !== false ? 'Queued: the chat gets it when it finishes the current step.' : '');
+        typed();
+        if (r.body.panel) showPanel(r.body.panel);
+        else showError(queue && r.body.queued !== false ? 'Queued: the chat gets it when it finishes the current step.' : '');
+      } else if (r.body.error === 'panel open') {
+        showPanel(r.body.panel, true);
       } else {
         showError(Ck.failure(r), r.status === 409 && r.body.error === 'busy' && !('detail' in r.body));
       }
@@ -71,7 +74,71 @@ globalThis.CkComposer = (() => {
         state.uploading = false; paint();
       }
     }
+    // A full-screen Claude panel (/cost, /config ...): its text, Close (Escape) and the way to the terminal.
+    function showPanel(panel, refused) {
+      if (!panel || typeof panel !== 'object') return showError('');
+      els.error.innerHTML = `<div class="cmd-panel"><p>${refused ? 'A Claude panel is open. Close it first.' : 'Claude opened a panel.'}</p>`
+        + `<pre>${esc(panel.text)}</pre><p class="cmd-panel-hint">${esc(panel.hint)}</p><div class="cmd-panel-actions">`
+        + `<button type="button" class="btn" data-ck="panel-close">Close</button><a class="btn" href="#/chats/${enc(opts.chat)}/terminal">Open the terminal</a></div></div>`;
+      els.error.hidden = false;
+    }
+    let closing = false;
+    async function closePanel() {
+      if (closing) return;
+      closing = true;
+      els.error.querySelector?.('[data-ck="panel-close"]')?.setAttribute('disabled', '');
+      try {
+        const r = await Ck.call(`/api/chats/${enc(opts.chat)}/panel`, { method: 'POST', body: {}, deadline: true });
+        if (r.ok) showPanel(r.body.panel);
+        else if (r.body.error === 'no panel') showError('');
+        else Ck.toast(Ck.failure(r)); // the panel may still be open: keep its card and Close
+      } finally {
+        closing = false;
+        els.error.querySelector?.('[data-ck="panel-close"]')?.removeAttribute('disabled');
+      }
+    }
+    async function checkPanel() {
+      const r = await Ck.call(`/api/chats/${enc(opts.chat)}/panel`);
+      if (!r.ok) return;
+      if (r.body.panel) showPanel(r.body.panel, true);
+      else if (/class="cmd-panel"/.test(els.error.innerHTML)) showError(''); // only a stale panel card, never another note
+    }
+    const LIST_MAX_AGE_MS = 60000;
+    const menu = { list: null, listAt: 0, loading: false, shown: [], at: 0, dismissedAt: '', value: '' };
+    function suggest() {
+      if (!els.cmds) return;
+      const value = els.input.value, match = /^\/([\w.:-]*)$/.exec(value);
+      if (value !== menu.value) { menu.value = value; menu.at = 0; if (value !== menu.dismissedAt) menu.dismissedAt = ''; }
+      // A new "/" reads the list again once it is a minute old, so a skill added since shows up.
+      if (match && !menu.loading && (!menu.list || (value === '/' && Date.now() - menu.listAt > LIST_MAX_AGE_MS))) {
+        menu.loading = true;
+        Ck.call(`/api/chats/${enc(opts.chat)}/commands`).then(r => {
+          if (r.ok && Array.isArray(r.body)) { menu.list = r.body; menu.listAt = Date.now(); suggest(); }
+        }).finally(() => { menu.loading = false; });
+      }
+      const prefix = match && menu.list && !menu.dismissedAt ? match[1].toLowerCase() : null;
+      const matches = prefix === null ? [] : menu.list.filter(c => c.name.toLowerCase().startsWith(prefix));
+      menu.shown = [...matches.filter(c => c.name.toLowerCase() === prefix), ...matches.filter(c => c.name.toLowerCase() !== prefix)].slice(0, 8);
+      menu.at = Math.min(menu.at, Math.max(0, menu.shown.length - 1));
+      els.cmds.innerHTML = menu.shown.map((c, i) => `<button type="button" role="option" id="ck-cmd-${i}" aria-selected="${i === menu.at}" data-cmd="${i}"><b>/${esc(c.name)}</b>${c.kind === 'built-in' ? '' : ` <small>${esc(c.kind)}</small>`}</button>`).join('');
+      els.cmds.hidden = !menu.shown.length;
+      els.cmds.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+      els.input.setAttribute('aria-expanded', String(!!menu.shown.length));
+      if (menu.shown.length) els.input.setAttribute('aria-activedescendant', 'ck-cmd-' + menu.at); else els.input.removeAttribute('aria-activedescendant');
+    }
+    function pick(i) {
+      els.input.value = '/' + menu.shown[i].name + ' ';
+      typed();
+      els.input.focus?.();
+    }
     function key(event) {
+      if (menu.shown.length && !event.isComposing) {
+        const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        if (move) { event.preventDefault(); menu.at = (menu.at + move + menu.shown.length) % menu.shown.length; suggest(); return; }
+        const complete = els.input.value === '/' + menu.shown[menu.at].name;
+        if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && !complete)) { event.preventDefault(); pick(menu.at); return; }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation?.(); menu.dismissedAt = els.input.value; suggest(); return; }
+      }
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !phone()) { event.preventDefault(); submit(); }
     }
     function paste(event) {
@@ -81,25 +148,31 @@ globalThis.CkComposer = (() => {
       if (files.length) { event.preventDefault(); attach(files); }
     }
     paint();
-    return { submit, attach, typed, key, paste, setBusy(busy) { state.busy = !!busy; paint(); }, state };
+    return { submit, attach, typed, key, paste, pick, closePanel, checkPanel, setBusy(busy) { state.busy = !!busy; paint(); }, state };
   }
 
   function mount(container, opts) {
-    container.innerHTML = `<div class="filechips" data-chips></div><form data-composer>`
+    container.innerHTML = `<div class="filechips" data-chips></div><div class="cmd-list" role="listbox" id="ck-cmds" aria-label="Commands" hidden data-cmds></div><form data-composer>`
       + `<button type="button" class="icon-btn" data-attach aria-label="Attach a file">${Ck.icon('clip')}</button><input type="file" multiple hidden data-file>`
-      + `<textarea rows="1" aria-label="Message this chat" spellcheck="true" autocorrect="on" autocapitalize="sentences"></textarea>`
+      + `<textarea rows="1" role="combobox" aria-multiline="true" aria-label="Message this chat" spellcheck="true" autocorrect="on" autocapitalize="sentences" aria-controls="ck-cmds" aria-autocomplete="list" aria-expanded="false"></textarea>`
       + `<button type="submit" class="icon-btn send" aria-label="Send">${Ck.icon('up')}</button></form>`
-      + '<p class="composer-note" role="status" data-error hidden></p><p class="hint"><kbd>Enter</kbd> sends · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</p>';
+      + '<div class="composer-note" role="status" data-error hidden></div><p class="hint"><kbd>Enter</kbd> sends · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</p>';
     const $ = s => container.querySelector(s);
-    const ctl = create({ input: $('textarea'), error: $('[data-error]'), chips: $('[data-chips]'), send: $('.send') }, opts);
+    const ctl = create({ input: $('textarea'), error: $('[data-error]'), chips: $('[data-chips]'), send: $('.send'), cmds: $('[data-cmds]') }, opts);
     $('form').addEventListener('submit', event => { event.preventDefault(); ctl.submit(); });
     $('textarea').addEventListener('input', ctl.typed);
     $('textarea').addEventListener('keydown', ctl.key);
     $('textarea').addEventListener('paste', ctl.paste);
     $('[data-attach]').addEventListener('click', () => $('[data-file]').click());
     $('[data-file]').addEventListener('change', event => { ctl.attach(event.target.files); event.target.value = ''; });
-    container.addEventListener('click', event => { if (event.target.closest('[data-ck="queue"]')) ctl.submit({ queue: true }); });
+    container.addEventListener('click', event => {
+      if (event.target.closest('[data-ck="queue"]')) ctl.submit({ queue: true });
+      if (event.target.closest('[data-ck="panel-close"]')) ctl.closePanel();
+      const cmd = event.target.closest('[data-cmd]');
+      if (cmd) ctl.pick(Number(cmd.dataset.cmd));
+    });
     ctl.focus = () => $('textarea').focus({ preventScroll: true });
+    ctl.checkPanel();
     return ctl;
   }
 

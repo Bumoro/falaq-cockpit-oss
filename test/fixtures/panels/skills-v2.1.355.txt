@@ -1,0 +1,50 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;248mv2.1.355[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;248mOpus 5.6 · API Usage Billing[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;248m/Users/sample/pppppppppppppppppppppppppppppppppppppp/work[39m
+
+
+[38;5;248m[48;5;236m❯ [38;5;231mhello[39m
+[49m
+[38;5;231m⏺[39m ok
+
+[38;5;248m✻[39m [38;5;248mBaked for 0s · done 4:58 PM[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/resume[39m [49m
+[38;5;248m  ⎿  [39mResume cancelled
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/agents[39m
+[38;5;248m[49m  ⎿  [39mThe /agents wizard has been removed.
+
+     Ask Claude to create or update subagents for you (e.g. "create a code-reviewer subagent that ..."),
+     or edit the files directly:
+       • .claude/agents/       (this project)
+       • /Users/sample/pppppppppppppppppppppppppppppppppppppp/cfg/agents/     (all projects)
+
+     Docs: [94m]8;id=zu4zy1;https://code.claude.com/docs/en/sub-agents\https://code.claude.com/docs/en/sub-agents[39m]8;;\
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mSkills[0m
+
+  [38;5;248mNo skills yet[39m
+  [38;5;248mCreate skills in .claude/skills/ or /Users/sample/pppppppppppppppppppppppppppppppppppppp/cfg/skills/[39m
+
+  [38;5;248mesc to close[39m

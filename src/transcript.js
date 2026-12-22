@@ -3,6 +3,7 @@
 // scrollback for an alternate-screen app), so "read the whole session" is served from the
 // transcript instead. Read-only, sandboxed to ~/.claude/projects, never throws. Zero deps.
 const fs = require('fs');
+const { stripVTControlCharacters } = require('util');
 const path = require('path');
 const os = require('os');
 
@@ -192,6 +193,23 @@ function parseTranscript(file, opts) {
   return memoized('parseTranscript', real, o.readCap, [], () => parseTranscriptUncached(real, o));
 }
 
+// Some entries put <command-message> before <command-name>.
+function localCommand(content) {
+  if (typeof content !== 'string') return null;
+  const name = /^\s*(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/?([^<\s]{1,80})<\/command-name>/.exec(content);
+  if (name) {
+    const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(content)?.[1].trim();
+    return { role: 'you', text: '/' + name[1] + (args ? ' ' + args : '') };
+  }
+  const out = /^\s*<local-command-(stdout|stderr)>([\s\S]*)<\/local-command-\1>\s*$/.exec(content);
+  if (!out) return null;
+  const body = stripVTControlCharacters(out[2]).trim();
+  if (!body) return { skip: true };
+  // md.js closes a fence only on a run at least as long as the one that opened it.
+  const fence = '`'.repeat((body.match(/`+/g) || []).reduce((longest, run) => Math.max(longest, run.length + 1), 3));
+  return { role: 'claude', text: fence + '\n' + body + '\n' + fence };
+}
+
 function parseTranscriptUncached(real, o) {
   let raw;
   try { const r = readBounded(real, o.readCap); raw = typeof r === 'string' ? r : r.raw; } catch (e) { return []; }
@@ -216,9 +234,10 @@ function parseTranscriptUncached(real, o) {
   const turns = [];
   // The UI view keys file cards to these ids; sanitized (MCP) projections never carry them.
   const uiId = id => (!o.customTransform && typeof id === 'string' && id ? { id } : {});
+  const commandTurns = new WeakSet();
   const push = (role, ts, block) => {
     const last = turns[turns.length - 1];
-    if (last && last.role === role) { last.blocks.push(block); return; }
+    if (last && last.role === role && !commandTurns.has(last)) { last.blocks.push(block); return; }
     turns.push({ role, ts: ts || '', blocks: [block] });
   };
   for (const line of lines) {
@@ -229,10 +248,19 @@ function parseTranscriptUncached(real, o) {
     // (isCompactSummary) — each would otherwise render as a giant bubble the non-dev never sent.
     if (ev.isSidechain === true || ev.isMeta === true || ev.isCompactSummary === true) continue;
     const t = ev.type;
+    const ts = typeof ev.timestamp === 'string' ? o.transformText(ev.timestamp) : ev.timestamp || '';
+    const command = localCommand(t === 'user' ? ev.message?.content : t === 'system' && ev.subtype === 'local_command' ? ev.content : null);
+    // Never merged with a neighbour turn: Hermes would read a command's output as a reply.
+    if (command?.skip) continue;
+    if (command) {
+      const turn = { role: command.role, ts: ts || '', blocks: [{ type: 'text', text: command.text, ...uiId(ev.uuid) }] };
+      commandTurns.add(turn);
+      turns.push(turn);
+      continue;
+    }
     if (t !== 'user' && t !== 'assistant') continue;
     const m = ev.message; if (!m || typeof m !== 'object') continue;
     const role = t === 'user' ? 'you' : 'claude';
-    const ts = typeof ev.timestamp === 'string' ? o.transformText(ev.timestamp) : ev.timestamp || '';
     const c = m.content;
     if (typeof c === 'string') {
       const s = c.trim();

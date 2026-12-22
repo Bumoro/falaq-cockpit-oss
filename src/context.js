@@ -60,12 +60,27 @@ function usageNumber(value) {
   return typeof value === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
 }
 
+function measure(tokens, model) {
+  const limit = limitFor(model);
+  const usableLimit = usableLimitFor(limit);
+  const pct = usedFraction(tokens, limit);
+  if (![limit, usableLimit, pct].every(Number.isFinite)) return null;
+  return { tokens, limit, usableLimit, pct, model };
+}
+
 function contextFromRaw(raw) {
   const lines = raw.split('\n');
+  // After a compact_boundary the context is its postTokens until the next reply.
+  let compacted = null;
   for (let i = lines.length - 1; i >= 0; i--) {
     if (!lines[i]) continue;
     let o;
     try { o = JSON.parse(lines[i]); } catch (e) { continue; }
+    if (compacted === null && o.type === 'system' && o.subtype === 'compact_boundary') {
+      compacted = usageNumber(o.compactMetadata && o.compactMetadata.postTokens);
+      if (!compacted) return null;
+      continue;
+    }
     const model = (o.message && o.message.model) || o.model || null;
     // Skip Claude Code's synthetic turns — their usage is not the live context window.
     if (model === SYNTHETIC) continue;
@@ -73,16 +88,12 @@ function contextFromRaw(raw) {
     if (u && (u.input_tokens != null || u.cache_read_input_tokens != null)) {
       const parts = [u.input_tokens, u.cache_read_input_tokens, u.cache_creation_input_tokens].map(usageNumber);
       if (parts.some(n => n == null)) return null;
-      const tokens = parts[0] + parts[1] + parts[2];
+      const tokens = compacted || parts[0] + parts[1] + parts[2];
       if (!Number.isFinite(tokens) || tokens <= 0) return null;
-      const limit = limitFor(model);
-      const usableLimit = usableLimitFor(limit);
-      const pct = usedFraction(tokens, limit);
-      if (![limit, usableLimit, pct].every(Number.isFinite)) return null;
-      return { tokens, limit, usableLimit, pct, model };
+      return measure(tokens, model);
     }
   }
-  return null;
+  return compacted ? measure(compacted, null) : null;
 }
 
 function contextForTranscript(p) {

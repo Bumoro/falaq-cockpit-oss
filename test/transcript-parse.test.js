@@ -233,3 +233,58 @@ test('recentTouchedFiles parses once per transcript version and matches the full
   }
   assert.equal(parse.mock.callCount(), 0, 'later windows and cwds reuse the first parse');
 });
+
+test('slash commands run in the chat show as the typed line and their output, each its own turn', () => {
+  const dir = tmpProjects();
+  const p = writeJsonl(dir, 'cmd.jsonl', [
+    userText('hello'),
+    asstBlocks([{ type: 'text', text: 'ok' }]),
+    userText('<local-command-caveat>The command below was run directly</local-command-caveat>', { isMeta: true }),
+    userText('<command-name>/compact</command-name>\n            <command-message>compact</command-message>\n            <command-args></command-args>'),
+    userText('<local-command-stdout>\u001b[2mCompacted (ctrl+o to see full summary)\u001b[22m</local-command-stdout>'),
+    { type: 'system', subtype: 'local_command', timestamp: '2026-07-11T10:00:03.000Z', content: '<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>sonnet <b></command-args>' },
+    { type: 'system', subtype: 'local_command', timestamp: '2026-07-11T10:00:04.000Z', content: '<local-command-stdout>uses ``` fences</local-command-stdout>' },
+    { type: 'system', subtype: 'local_command', content: '<local-command-stdout>  </local-command-stdout>' },
+  ]);
+  const turns = transcript.parseTranscript(p);
+  assert.deepStrictEqual(turns.map(t => [t.role, t.blocks.map(b => b.text)]), [
+    ['you', ['hello']],
+    ['claude', ['ok']],
+    ['you', ['/compact']],
+    ['claude', ['```\nCompacted (ctrl+o to see full summary)\n```']],
+    ['you', ['/model sonnet <b>']],
+    ['claude', ['````\nuses ``` fences\n````']],
+  ]);
+});
+
+test('command entries: empty output is skipped, <command-message> may come first, redaction covers args and output', () => {
+  const dir = tmpProjects();
+  const p = writeJsonl(dir, 'cmd2.jsonl', [
+    userText('<command-message>ship</command-message>\n<command-name>/ship</command-name>\n<command-args>token sk-secret-1</command-args>'),
+    userText('<local-command-stdout>\u001b[2m \u001b[22m</local-command-stdout>'),
+    userText('<local-command-stderr></local-command-stderr>'),
+    userText('<local-command-stdout>key sk-secret-2</local-command-stdout>'),
+  ]);
+  assert.deepStrictEqual(transcript.parseTranscript(p).map(t => [t.role, t.blocks.map(b => b.text)]), [
+    ['you', ['/ship token sk-secret-1']],
+    ['claude', ['```\nkey sk-secret-2\n```']],
+  ]);
+  const redacted = transcript.parseTranscript(p, { transformText: text => String(text).replace(/sk-secret-\d/g, '[redacted]') });
+  assert.deepStrictEqual(redacted.map(t => t.blocks.map(b => b.text)), [['/ship token [redacted]'], ['```\nkey [redacted]\n```']]);
+});
+
+test('command output holding ``` renders as one literal code block', () => {
+  const dir = tmpProjects();
+  const p = writeJsonl(dir, 'cmd3.jsonl', [userText('<local-command-stdout>see ```js\nx```</local-command-stdout>')]);
+  const text = transcript.parseTranscript(p)[0].blocks[0].text;
+  assert.equal(require('../md.js').render(text), '<div class="md-code-block"><pre><code>see ```js\nx```</code></pre></div>');
+});
+
+test('command output with very many backtick runs still parses (no spread into Math.max)', () => {
+  const dir = tmpProjects();
+  const body = '`a'.repeat(150000);
+  const p = writeJsonl(dir, 'cmd-big.jsonl', [userText('hello'), userText('<local-command-stdout>' + body + '</local-command-stdout>')]);
+  const turns = transcript.parseTranscript(p);
+  assert.equal(turns.length, 2);
+  assert.ok(turns[1].blocks[0].text.startsWith('```\n'));
+});

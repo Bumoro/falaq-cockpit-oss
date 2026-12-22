@@ -54,6 +54,7 @@ const CHAR_KEYS = /^[yn1-9]$/;
 const TERM_KEY_RE = /^(C-|M-|S-){0,3}(Enter|Escape|Tab|BSpace|Space|Up|Down|Left|Right|Home|End|PageUp|PageDown|IC|DC|F[1-9]|F1[0-2]|[!-~])$/;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const MAX_PASTE_BYTES = 32 * 1024;
+const MAX_INPUT_CHARS = 4000;
 const LIVE_SESSIONS_TTL_MS = 1000;
 const LIVE_SESSIONS_MAX_STALE_MS = 60000;
 const LIVE_SESSIONS_RETRY_MS = 2000;
@@ -479,6 +480,7 @@ function sendInput(name, text, { beforeEnter, onDraftRefusal, provider, queued =
   if (!clean) return;
   // Guarded API input uses a buffer, then the fresh readiness check before Enter.
   // Internal startup/wrap callers retain their existing literal-key delivery.
+  refuseWhileCommandTyping(name);
   if (beforeEnter) return bufferedInput(name, clean, { beforeEnter, onDraftRefusal, provider: provider ?? loadChats().find(chat => chat.name === name && !chat.closed)?.provider, bracketed: false, allowDraft: queued, deferSubmitRecording });
   tmux(['send-keys', '-t', '=' + name + ':0', '-l', clean]);
   tmux(['send-keys', '-t', '=' + name + ':0', 'Enter']);
@@ -563,6 +565,7 @@ function pasteInput(name, text, { forceAppend = false, beforeEnter = () => {}, o
   if (!chat || chat.mediated || !['claude', 'codex'].includes(chat.provider)) {
     throw new Error('paste mode is only available for Claude and Codex chats');
   }
+  refuseWhileCommandTyping(name);
   const raw = String(text);
   if (Buffer.byteLength(raw, 'utf8') > MAX_PASTE_BYTES) {
     const error = new Error('too long');
@@ -574,7 +577,7 @@ function pasteInput(name, text, { forceAppend = false, beforeEnter = () => {}, o
   if (!value) return;
   bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider: chat.provider, bracketed: true, allowDraft: forceAppend, deferSubmitRecording });
 }
-function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed, allowDraft = false, deferSubmitRecording = false }) {
+function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed, allowDraft = false, deferSubmitRecording = false, submit = true }) {
   // Both API modes refuse a draft before loading or inserting any text. Only
   // default-mode UI queue and UI paste's forceAppend opt out; the fresh
   // check before Enter must not reject the text we are about to insert ourselves.
@@ -596,6 +599,7 @@ function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bra
     loaded = true;
     tmux(['paste-buffer', '-d', ...(bracketed ? ['-p'] : []), '-b', buffer, '-t', '=' + name + ':0']);
     loaded = false; // -d removes the buffer once pasted.
+    if (!submit) return;
     guardedEnter(name, beforeEnter);
     if (!deferSubmitRecording) recordFirstPromptSent(name);
   } finally {
@@ -604,18 +608,43 @@ function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bra
     if (created) { try { fs.unlinkSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; } }
   }
 }
+// Claude's slash-command menu gives Enter to its highlighted item ("/co" runs /copy), so a typed command
+// closes the menu with Escape first. Escape right before Enter reads as Alt+Enter, a new line: wait between.
+const COMMAND_ESCAPE_GAP_MS = 80;
+const commandsTyping = new Set();
+function refuseWhileCommandTyping(name) {
+  if (commandsTyping.has(name)) throw Object.assign(new Error('busy'), { status: 409, conflict: { error: 'busy', detail: 'command' } });
+}
+// settle() runs before the lane and the command lock are released, so nothing else is typed while Claude redraws
+// (a /model or /add-dir panel opening after Enter); its result is sendCommand's.
+function sendCommand(name, text, { beforeEnter, provider, settle = async () => null }) {
+  if (!NAME_RE.test(name)) return Promise.reject(new Error('bad name'));
+  refuseWhileCommandTyping(name);
+  commandsTyping.add(name);
+  return chainTerm(name, async () => {
+    // Keys ahead of it in the lane may have started a turn, or the request may have expired.
+    beforeEnter();
+    bufferedInput(name, String(text).replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, ''), { beforeEnter, provider, bracketed: false, submit: false });
+    guardedEnter(name, beforeEnter, tmux, false, 'Escape');
+    await new Promise(resolve => setTimeout(resolve, COMMAND_ESCAPE_GAP_MS));
+    // No recordFirstPromptSent: a local command is no turn, so a chat that has had none stays ready for its first.
+    guardedEnter(name, beforeEnter);
+    return settle();
+  }).finally(() => commandsTyping.delete(name));
+}
 // Both the initial buffered submit and a first-prompt retry recheck immediately
 // before Enter. A guard can decline a retry when the latest capture has changed.
-function guardedEnter(name, beforeEnter, send = tmux, allowDecline = false) {
+function guardedEnter(name, beforeEnter, send = tmux, allowDecline = false, key = 'Enter') {
   try { if (beforeEnter() === false && allowDecline) return false; } catch (error) {
     if (error.conflict) error.conflict = { ...error.conflict, detail: 'left in input box' };
     throw error;
   }
-  send(['send-keys', '-t', '=' + name + ':0', 'Enter']);
+  send(['send-keys', '-t', '=' + name + ':0', key]);
   return true;
 }
 function sendKey(name, key) {
   if (!NAME_RE.test(name)) throw new Error('bad name');
+  refuseWhileCommandTyping(name);
   if (SPECIAL_KEYS[key]) tmux(['send-keys', '-t', '=' + name + ':0', SPECIAL_KEYS[key]]);
   else if (CHAR_KEYS.test(key)) tmux(['send-keys', '-t', '=' + name + ':0', '-l', key]);
   else throw new Error('key not allowed');
@@ -1666,4 +1695,4 @@ function reconcilePendingPrompts() {
   return hit;
 }
 
-module.exports = { liveSessionNames, refreshLiveSessions, createChat, resumeChat, listChats, serializeChat, loadChatsStrict, recordAnswer, reconcileAnswer, persistTranscriptPath, clearPromptState, reconcilePendingPrompts, reconcileStartup, startupDialogAction, isSettling, isAlive, screen, screenAsync, frameAsync, inputScreen, cursorAsync, sendInput, inputDraft, pasteInput, sendKey, sendTermKeyAsync, withTermLane, killChat, slugify, deriveTitle, sanitizeUploadFilename, saveUpload, validate, validateModelEffort, isSafeId, isOllamaModelId, buildDispatchProfile, evidenceDenyRules, NAME_RE, MAX_UPLOAD_BYTES, MAX_PASTE_BYTES };
+module.exports = { liveSessionNames, refreshLiveSessions, createChat, resumeChat, listChats, serializeChat, loadChatsStrict, recordAnswer, reconcileAnswer, persistTranscriptPath, clearPromptState, reconcilePendingPrompts, reconcileStartup, startupDialogAction, isSettling, isAlive, screen, screenAsync, frameAsync, inputScreen, cursorAsync, sendInput, sendCommand, inputDraft, pasteInput, sendKey, sendTermKeyAsync, withTermLane, killChat, slugify, deriveTitle, sanitizeUploadFilename, saveUpload, validate, validateModelEffort, isSafeId, isOllamaModelId, buildDispatchProfile, evidenceDenyRules, NAME_RE, MAX_UPLOAD_BYTES, MAX_PASTE_BYTES, MAX_INPUT_CHARS };

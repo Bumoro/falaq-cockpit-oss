@@ -1,0 +1,50 @@
+[38;5;248m  ⎿  [1m[39mContext usage[0m
+     [38;5;244m⛀ [38;5;248m⛀ [38;5;220m⛀ [38;5;140m⛀ [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  Opus 5.6
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;248mclaude-opus-5-6[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;248m3.2k/400k tokens (0.8%)[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;248mEstimated tokens by category[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;244m⛁[39m System prompt: [38;5;248m100 (<0.1%)[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;248m⛁[39m System tools: [38;5;248m10 (<0.1%)[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;220m⛁[39m Skills: [38;5;248m2.1k (0.5%)[39m
+     [38;5;248m⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ ⛶ [39m  [38;5;140m⛁[39m Messages: [38;5;248m945 (0.2%)[39m
+     [38;5;248m⛶ ⛶ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ ⛝ [39m  [38;5;248m⛶[39m Free space: [38;5;248m363.8k (91%)[39m
+                           [38;5;248m⛝[39m [38;5;248mAutocompact buffer: 33k (8%)[39m
+
+     [1mAuto-compact window:[0m  auto (400k tokens)
+
+     [38;5;248m13 skills[39m
+     [38;5;248m/context all to expand[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/diff[39m [49m
+[38;5;248m  ⎿  [39mThe diff panel shows git changes — the current directory isn't in a git repository
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/export[39m
+[38;5;248m[49m  ⎿  [39mExport cancelled
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/copy[39m
+[38;5;248m[49m  ⎿  [39mCopied to clipboard (2 characters, 1 line)
+     Also written to /tmp/sample-501/response.md
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/plan[39m
+[38;5;248m[49m  ⎿  [39mTurned on plan mode
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/rename[39m [49m
+[38;5;248m  ⎿  [39mCouldn't generate a name: no conversation yet. Usage: /rename <name>
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/doctor[39m
+
+[38;5;248m[49m∷[39m [3m[38;5;248m/status checks your setup if Claude can't be reached[0m
+
+[38;5;231m⏺[39m ok
+
+[38;5;248m✻[39m [38;5;248mCogitated for 0s · done 5:00 PM[39m
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mAdd directory to workspace[0m
+
+  [38;5;248mClaude Code will be able to read files in this directory and make edits when auto-accept edits is on.[39m
+
+  Directory path
+  [38;5;248m>[39m [7m.[0;2m./other-project[0m
+
+  [38;5;248menter to add · esc to cancel[39m

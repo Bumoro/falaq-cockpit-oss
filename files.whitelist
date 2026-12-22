@@ -5,6 +5,7 @@ install-hooks.js
 hooks.template.json
 session-completions.js
 chats.js
+slash-commands.js
 autowrap.js
 prompt-reader.js
 screen-menu.js

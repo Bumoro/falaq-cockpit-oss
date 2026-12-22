@@ -227,7 +227,7 @@ test('bare column-zero draft cursor directly above another cursor fails closed',
 
 
 // Laptop capture, 2026-10-11, Codex 0.162.1 with --dangerously-bypass-approvals-and-sandbox.
-// Source: ~/Falaq/codex-captures/codex-0.162.1-idle-yolo.txt, preserved byte-for-byte with ANSI.
+// Source: a local capture folder: codex-0.162.1-idle-yolo.txt, preserved byte-for-byte with ANSI.
 test('Codex 0.162 ANSI capture exposes its composer and both footer rows', () => {
   const pane = fixture('codex-0.162.1-idle-yolo.txt');
   const parts = segment(pane, 'codex');
@@ -444,7 +444,7 @@ test('V26: a menu or confirmation row under the input box means the question is 
     'first-prompt-fast-mode-promo-v2.1.294', 'first-prompt-startup-auto-v2.1.291', 'first-prompt-startup-manual-v2.1.291',
     'first-prompt-statusline-v2.1.294', 'first-prompt-stuck-v2.1.294', 'history-recall',
     'labelled-composer/ghost', 'labelled-composer/history', 'labelled-composer/idle',
-    'labelled-composer/transcript-rule', 'running-after'];
+    'labelled-composer/transcript-rule', 'panels/cost-closed-v2.1.355', 'running-after'];
   const root = path.join(__dirname, 'fixtures'), found = [];
   (function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

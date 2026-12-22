@@ -940,3 +940,17 @@ test('expiry retires rather than unlinks an inode opened just after its age chec
   f.observer.observe([f.read()]);
   assert.deepEqual(f.observer._records().map(e => e.data.output), ['Old', 'Late']);
 });
+
+test('a typed /compact leaves an idle chat idle; /clear starts idle; a fresh start still runs', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-hook-slash-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const hook = (id, event, fields = {}) => run({ session_id: id, hook_event_name: event, ...fields }, dir);
+  assert.equal(hook('a', 'SessionStart', { source: 'startup' }).state, 'running');
+  hook('a', 'UserPromptSubmit', { prompt: 'hi' });
+  assert.equal(hook('a', 'Stop').state, 'idle');
+  assert.equal(hook('a', 'SessionStart', { source: 'compact' }).state, 'idle');
+  hook('a', 'UserPromptSubmit', { prompt: 'long task' });
+  assert.equal(hook('a', 'SessionStart', { source: 'compact' }).state, 'running', 'an automatic compaction inside a turn keeps it running');
+  assert.equal(hook('b', 'SessionStart', { source: 'clear' }).state, 'idle');
+  assert.equal(hook('c', 'SessionStart', { source: 'resume' }).state, 'running');
+});

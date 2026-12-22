@@ -112,3 +112,162 @@ test('V44: an Ollama chat takes a message of any length, with a file too', async
   await ctl.attach([{ name: 'a.png', arrayBuffer: async () => new ArrayBuffer(1) }]);
   assert.ok(parts.input.value.endsWith('/w/a.png '));
 });
+
+test('"/" lists the chat commands: arrows move, Enter fills a partial, Escape closes, a whole command sends', async () => {
+  const commands = [{ name: 'compact', kind: 'built-in' }, { name: 'context', kind: 'built-in' }, { name: 'copy-notes', kind: 'command' }, { name: 'clear', kind: 'built-in' }];
+  const page = ckPage({ respond: url => (url.endsWith('/commands') ? commands : { ok: true }) });
+  const parts = { ...els(), cmds: new El() };
+  const ctl = page.ctx.CkComposer.create(parts, { chat: 'ck-a', mac: 'laptop' });
+  const key = name => { let prevented = false; ctl.key({ key: name, preventDefault() { prevented = true; } }); return prevented; };
+  parts.input.value = '/co';
+  ctl.typed();
+  await page.flush();
+  assert.equal(page.calls()[0], '/api/chats/ck-a/commands');
+  assert.equal(parts.cmds.hidden, false);
+  assert.match(parts.cmds.innerHTML, /\/compact.*\/context.*\/copy-notes<\/b> <small>command<\/small>/);
+  assert.doesNotMatch(parts.cmds.innerHTML, /\/clear/);
+  assert.equal(parts.input.getAttribute('aria-activedescendant'), 'ck-cmd-0');
+  assert.ok(key('ArrowDown'));
+  assert.match(parts.cmds.innerHTML, /id="ck-cmd-1" aria-selected="true"/);
+  assert.ok(key('Enter'));
+  assert.equal(parts.input.value, '/context ');
+  assert.equal(parts.cmds.hidden, true);
+  assert.equal(page.fetches.length, 1, 'filling a command never sends it');
+  parts.input.value = '/c';
+  ctl.typed();
+  assert.equal(parts.cmds.hidden, false);
+  assert.ok(key('Escape'));
+  assert.equal(parts.cmds.hidden, true);
+  assert.equal(parts.input.getAttribute('aria-activedescendant'), null);
+  parts.input.value = '/clear';
+  ctl.typed();
+  assert.equal(key('Enter'), true, 'Enter on a whole command goes to send');
+  await page.flush();
+  assert.deepEqual(JSON.parse(JSON.stringify(page.fetches.at(-1).body)), { text: '/clear' });
+  assert.equal(parts.cmds.hidden, true);
+  assert.equal(page.calls().filter(url => url.endsWith('/commands')).length, 1, 'the list is read once');
+});
+
+test('command menu: Shift+Enter is a new line, the top item is picked after the filter changes, Escape lasts until the text changes, a failed read is retried', async () => {
+  let fail = true;
+  const commands = [{ name: 'compact', kind: 'built-in' }, { name: 'context', kind: 'built-in' }, { name: 'clear', kind: 'built-in' }];
+  const page = ckPage({ respond: url => (url.endsWith('/commands') ? (fail ? { status: 500, body: {} } : commands) : { ok: true }) });
+  const parts = { ...els(), cmds: new El() };
+  const ctl = page.ctx.CkComposer.create(parts, { chat: 'ck-a', mac: 'laptop' });
+  const key = (name, extra = {}) => { let prevented = false; ctl.key({ key: name, ...extra, preventDefault() { prevented = true; } }); return prevented; };
+  const type = value => { parts.input.value = value; ctl.typed(); };
+  type('/c');
+  await page.flush();
+  assert.equal(parts.cmds.hidden, true, 'nothing to show after a failed read');
+  fail = false;
+  type('/co');
+  await page.flush();
+  assert.equal(page.calls().filter(url => url.endsWith('/commands')).length, 2, 'the next keystroke reads again');
+  assert.equal(parts.cmds.hidden, false);
+  assert.equal(key('Enter', { shiftKey: true }), false, 'Shift+Enter is left to the textarea');
+  assert.equal(parts.input.value, '/co');
+  key('ArrowDown');
+  type('/con');
+  assert.match(parts.cmds.innerHTML, /id="ck-cmd-0" aria-selected="true" data-cmd="0"><b>\/context/);
+  key('Escape');
+  assert.equal(parts.cmds.hidden, true);
+  ctl.typed();
+  assert.equal(parts.cmds.hidden, true, 'Escape holds while the text is the same');
+  type('');
+  type('/con');
+  assert.equal(parts.cmds.hidden, false, 'typing again reopens it');
+});
+
+test('the composer textarea is an ARIA combobox for the command list', () => {
+  const source = require('node:fs').readFileSync(require('node:path').join(process.env.CK_REPO_ROOT || require('node:path').join(__dirname, '..'), 'src/ck-composer.js'), 'utf8');
+  assert.match(source, /<textarea[^>]*role="combobox"[^>]*aria-controls="ck-cmds"[^>]*aria-expanded="false"/);
+  assert.match(source, /role="listbox" id="ck-cmds"/);
+});
+
+test('an exact command comes first, so Enter sends it even when built-ins share its prefix', async () => {
+  const commands = ['compact', 'context', 'copy', 'config', 'cost', 'color', 'cd', 'clear', 'co'].map(name => ({ name, kind: name === 'co' ? 'command' : 'built-in' }));
+  const page = ckPage({ respond: url => (url.endsWith('/commands') ? commands : { ok: true }) });
+  const parts = { ...els(), cmds: new El() };
+  const ctl = page.ctx.CkComposer.create(parts, { chat: 'ck-a', mac: 'laptop' });
+  parts.input.value = '/co';
+  ctl.typed();
+  await page.flush();
+  assert.match(parts.cmds.innerHTML, /^<button[^>]*id="ck-cmd-0" aria-selected="true"[^>]*><b>\/co<\/b> <small>command/);
+  let prevented = false;
+  ctl.key({ key: 'Enter', preventDefault() { prevented = true; } });
+  await page.flush();
+  assert.equal(prevented, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(page.fetches.at(-1).body)), { text: '/co' });
+});
+
+test('a panel from a command shows with Close and the terminal link; a refusal says one is open; Close posts once', async () => {
+  const panel = { text: '  Settings  Status\n  Estimated cost: $0.01', hint: '←/→ to switch · esc to close' };
+  let closeBody = { ok: true, panel: null };
+  const page = ckPage({ respond: (url, options) => url.endsWith('/panel') ? closeBody
+    : JSON.parse(options.body).text === '/cost' ? { ok: true, queued: false, panel } : { status: 409, body: { error: 'panel open', panel } } });
+  const { parts, ctl } = mountFor(page, 'ck-a');
+  parts.input.value = '/cost';
+  await ctl.submit();
+  assert.equal(parts.error.hidden, false);
+  assert.match(parts.error.innerHTML, /Claude opened a panel\..*Estimated cost: \$0\.01.*esc to close.*data-ck="panel-close">Close<\/button><a class="btn" href="#\/chats\/ck-a\/terminal">Open the terminal<\/a>/s);
+  parts.input.value = 'hello';
+  await ctl.submit();
+  assert.equal(parts.input.value, 'hello', 'the message stays in the box');
+  assert.match(parts.error.innerHTML, /A Claude panel is open\. Close it first\./);
+  await ctl.closePanel();
+  assert.equal(page.calls().at(-1), '/api/chats/ck-a/panel');
+  assert.equal(page.fetches.at(-1).options.method, 'POST');
+  assert.equal(parts.error.hidden, true);
+  closeBody = { ok: true, panel: { text: '  Config', hint: 'esc to close' } };
+  await ctl.closePanel();
+  assert.match(parts.error.innerHTML, /Claude opened a panel\..*Config/s, 'a panel that went back a level stays shown');
+});
+
+test('a new "/" reads the command list again once it is a minute old', async () => {
+  const page = ckPage({ respond: url => (url.endsWith('/commands') ? [{ name: 'compact', kind: 'built-in' }] : { ok: true }) });
+  const parts = { ...els(), cmds: new El() };
+  const ctl = page.ctx.CkComposer.create(parts, { chat: 'ck-a', mac: 'laptop' });
+  const type = value => { parts.input.value = value; ctl.typed(); };
+  const reads = () => page.calls().filter(url => url.endsWith('/commands')).length;
+  type('/');
+  await page.flush();
+  type('');
+  type('/');
+  await page.flush();
+  assert.equal(reads(), 1, 'fresh list reused');
+  page.run('Date.now = (now => () => now() + 61000)(Date.now)');
+  type('/c');
+  await page.flush();
+  assert.equal(reads(), 1, 'only a new "/" reads again');
+  type('');
+  type('/');
+  await page.flush();
+  assert.equal(reads(), 2);
+});
+
+test('Close is one request at a time; a panel already gone just clears the card', async () => {
+  const page = ckPage({ respond: url => (url.endsWith('/panel') ? { status: 409, body: { error: 'no panel' } } : { ok: true }) });
+  const { parts, ctl } = mountFor(page, 'ck-a');
+  page.hold(true);
+  const first = ctl.closePanel(), second = ctl.closePanel();
+  await page.flush();
+  await page.release();
+  await Promise.all([first, second]);
+  assert.equal(page.calls().filter(url => url.endsWith('/panel')).length, 1);
+  assert.equal(parts.error.hidden, true);
+});
+
+test('re-reading the panel clears a stale panel card but never another note', async () => {
+  let panel = { text: '  Config', hint: 'esc to close' };
+  const page = ckPage({ respond: url => (url.endsWith('/panel') ? { ok: true, panel } : { ok: true }) });
+  const { parts, ctl } = mountFor(page, 'ck-a');
+  await ctl.checkPanel();
+  assert.match(parts.error.innerHTML, /class="cmd-panel"/);
+  panel = null;
+  await ctl.checkPanel();
+  assert.equal(parts.error.hidden, true, 'closed in the terminal: the card goes');
+  parts.error.innerHTML = 'Queued: the chat gets it when it finishes the current step.';
+  parts.error.hidden = false;
+  await ctl.checkPanel();
+  assert.equal(parts.error.hidden, false, 'another note stays');
+});

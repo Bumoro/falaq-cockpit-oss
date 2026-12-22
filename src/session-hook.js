@@ -50,6 +50,13 @@ function moveOn(s, state) {
   s.needsYou = null;
 }
 
+// /clear starts a new session at an idle prompt; a compaction keeps whatever the turn was doing
+// (a typed /compact leaves Claude idle, an automatic one runs inside a turn). Fires no Stop either way.
+function startState(data, previous) {
+  if (data.source === 'clear') return 'idle';
+  return data.source === 'compact' && ['idle', 'running'].includes(previous) ? previous : 'running';
+}
+
 function mergeSession(s, latest, data) {
   const evt = data.hook_event_name;
   if (agentTool(data) || count(latest.lastActivityAt) > count(s.lastActivityAt)) {
@@ -67,7 +74,7 @@ function mergeSession(s, latest, data) {
   if (evt === 'SessionStart') {
     delete s.endedAt;
     delete s.agentsReport;
-    s.state = 'running';
+    s.state = startState(data, latest.state);
     s.needsYou = null;
   } else if (latest.state === 'ended' || latest.endedAt || s.endedAt) {
     s.state = 'ended';
@@ -178,7 +185,7 @@ function updateSession(file, data, turn, now) {
     case 'SessionStart':
       if (!s.startedAt) s.startedAt = now;
       if (data.model) s.model = data.model;
-      s.state = 'running';
+      s.state = startState(data, s.state);
       s.needsYou = null;
       delete s.endedAt;
       break;

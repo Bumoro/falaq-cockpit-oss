@@ -188,4 +188,14 @@ function promptIsBack(pane) {
   return !!parts.composer && !parts.dialog && footer.some(row => MODE_ROW.test(row)) && !footer.some(row => asking(row) || agentViewed(row));
 }
 
-module.exports = { segment, promptIsBack, agentsListed, MODE_LABEL, withoutNotices, visibleRow: plain, codexModelFooter, codexShortcutFooter };
+// A full-screen Claude panel (2.1.355: /cost, /status, /config, /model, /resume, /help ...): no input box,
+// and the last row is its key hint ending "esc to close", "esc to cancel" or "esc to go back".
+function claudePanel(pane) {
+  const rows = String(pane).split('\n').map(plain).filter(row => row.trim());
+  const hint = (rows.at(-1) || '').trim();
+  if (hint.length > 300 || !/(?:^|·\s)esc to (?:close|cancel|go back)$/.test(hint) || segment(pane, 'claude').composer) return null;
+  const top = rows.findLastIndex(row => /^\s*▔{8,}/.test(row));
+  return { text: rows.slice(top + 1, -1).join('\n').replace(/\s+$/, '').slice(-6000), hint };
+}
+
+module.exports = { segment, promptIsBack, agentsListed, claudePanel, MODE_LABEL, withoutNotices, visibleRow: plain, codexModelFooter, codexShortcutFooter };

@@ -98,3 +98,14 @@ test('a title still inside the ten-minute window costs no transcript parse', asy
   await titles.refresh([session], 1000 + 11 * 60 * 1000);
   assert.equal(parse.mock.callCount(), 1, 'an expired title is re-derived from the transcript');
 });
+
+test('purpose prompts skip slash commands but keep a prompt that starts with an attached file path', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-purpose-slash-'));
+  process.env.CK_PROJECTS_DIR = dir;
+  const file = path.join(dir, 't.jsonl');
+  const user = content => JSON.stringify({ type: 'user', message: { role: 'user', content } });
+  fs.writeFileSync(file, [user('<command-name>/compact</command-name><command-args></command-args>'), user('/w/a.png fix the header colours')].join('\n') + '\n');
+  const { promptsForSession } = require('../purpose.js');
+  assert.deepEqual(promptsForSession({ transcriptPath: file, prompts: ['/model sonnet'] }), ['/w/a.png fix the header colours']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

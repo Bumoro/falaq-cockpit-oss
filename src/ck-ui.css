@@ -141,6 +141,15 @@ details.fold[open]>summary::after,.steps[open] summary::before{transform:rotate(
 .filechips:not(:empty){margin-bottom:8px}
 .ckf-primary{background:var(--fill);border-color:var(--fill);color:var(--on-fill)}
 .filechip{max-width:100%;overflow-wrap:anywhere;display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;background:var(--raised);color:var(--ink);font:13px/20px var(--mono)}
+.cmd-list{max-width:768px;max-height:min(352px,40vh);margin:0 auto 8px;display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:12px;background:var(--card);overflow-y:auto;overscroll-behavior:contain}
+.cmd-list[hidden]{display:none}
+.cmd-list button{flex:none;min-height:44px;padding:12px;border:0;background:none;color:var(--ink);text-align:start;font:14px/20px var(--mono);overflow-wrap:anywhere}
+.cmd-list button small{color:var(--ink3);font-family:inherit}
+.cmd-list button[aria-selected=true],.cmd-list button:hover{background:var(--raised)}
+.cmd-panel pre{margin:8px 0;max-height:240px;overflow:auto;padding:8px 12px;border-radius:8px;background:var(--raised);font:13px/18px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd-panel-hint{color:var(--ink3);font:12px/16px var(--mono)}
+.cmd-panel-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.cmd-panel-actions .btn{min-height:44px;padding:0 16px;display:inline-flex;align-items:center;text-decoration:none}
 .composer-note{max-width:768px;margin:8px auto 0;font-size:14px;line-height:20px;color:var(--ink)}
 .composer-note[hidden]{display:none}
 .hint{max-width:768px;margin:8px auto 0;font-size:13px;line-height:16px;color:var(--ink3)}

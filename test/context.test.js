@@ -179,3 +179,13 @@ test('tail read discards a partial first JSON line and parses later usage', () =
   assert.equal(context.tokens, 6 + 123456 + 789);
   assert.equal(context.model, 'claude-opus-4-8');
 });
+
+test('after a compaction the context is its postTokens until the next reply', () => {
+  const boundary = { type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual', preTokens: 300000, postTokens: 3000 } };
+  const compacted = contextForTranscript(fixture([usage(300000, 0, 0, 'claude-sonnet-4-5'), boundary, { type: 'user', message: { content: '<command-name>/compact</command-name>' } }]));
+  assert.strictEqual(compacted.tokens, 3000);
+  assert.strictEqual(compacted.model, 'claude-sonnet-4-5');
+  assert.strictEqual(compacted.pct, usedFraction(3000, limitFor('claude-sonnet-4-5')));
+  assert.strictEqual(contextForTranscript(fixture([boundary])).tokens, 3000);
+  assert.strictEqual(contextForTranscript(fixture([usage(300000, 0, 0), boundary, usage(5000, 0, 0)])).tokens, 5000);
+});

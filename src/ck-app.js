@@ -133,6 +133,15 @@ globalThis.CkApp = (() => {
     state.composer?.setBusy(s.working);
     setMode(state.route.sub || (state.mode === 'details' ? 'details' : baseMode(s)), s);
   }
+  // A typed /compact fires no hook after its summary: re-read sessions once the server's 1 s cache expires.
+  let compactSeen = '';
+  function compacted(turns) {
+    const turn = Array.isArray(turns) && turns.length > 1 ? turns.at(-2) : null, line = turn?.blocks?.[0];
+    const key = `${line?.id || ''}:${turn?.ts || ''}`;
+    if (turn?.role !== 'you' || !/^\/compact\b/.test(line?.text || '') || turns.at(-1).role !== 'claude' || compactSeen === key) return;
+    compactSeen = key;
+    setTimeout(() => CkStore.refresh('sessions').catch(() => null), 1100);
+  }
   function paint(el, html) { if (el.ckHtml !== html) { el.innerHTML = html; el.ckHtml = html; } }
   const baseMode = s => (s.screenOnly && !s.ended ? 'screen' : 'chat');
   // Uploads and files made since the last transcript change are not in the list until it is fetched again.
@@ -142,6 +151,8 @@ globalThis.CkApp = (() => {
     if (!thread) return;
     if (mode === 'terminal' && (!s.local || s.readOnly || s.ended || s.card.chat?.mediated)) mode = 'chat';
     if (mode === 'files' && state.mode !== 'files') refreshFiles();
+    // A panel may have been closed or changed in the terminal.
+    if (mode === 'chat' && state.mode === 'terminal') state.composer?.checkPanel();
     state.mode = mode;
     thread.dataset.mode = mode;
     part('modebar').hidden = mode === 'chat' || mode === 'screen';
@@ -178,7 +189,7 @@ globalThis.CkApp = (() => {
     if (!s) return;
     part('menu').open = false;
     if (act === 'terminal' || act === 'files') return CkRouter.go(CkRouter.chatPath(s.key, act));
-    if (act === 'chat') { state.mode = 'chat'; return state.route.sub ? CkRouter.go(CkRouter.chatPath(s.key)) : setMode(baseMode(s), s); }
+    if (act === 'chat') { if (state.mode === 'terminal') state.composer?.checkPanel(); state.mode = 'chat'; return state.route.sub ? CkRouter.go(CkRouter.chatPath(s.key)) : setMode(baseMode(s), s); }
     if (act === 'details') { state.mode = 'details'; return state.route.sub ? CkRouter.go(CkRouter.chatPath(s.key)) : setMode('details', s); }
     if (s.readOnly || !s.local || (act === 'resume' && !s.canResume) || state.acting) return;
     state.acting = true;
@@ -262,7 +273,7 @@ globalThis.CkApp = (() => {
     addEventListener('ck:route', () => {
       if (watched) watched();
       const name = /^ck-[a-z0-9-]{1,40}$/.test(CkRouter.current().chat) ? CkRouter.current().chat : '';
-      watched = name ? CkStore.on('chat:' + name, () => { schedule(); if (state.files) Ck.token().then(() => state.files.refresh()).then(schedule, () => {}); }) : null;
+      watched = name ? CkStore.on('chat:' + name, turns => { schedule(); compacted(turns); if (state.files) Ck.token().then(() => state.files.refresh()).then(schedule, () => {}); }) : null;
       route();
     });
     document.addEventListener('click', onClick);

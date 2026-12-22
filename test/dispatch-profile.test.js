@@ -75,7 +75,7 @@ test('automation first prompts that would enter bash mode are refused before tmu
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const cases = [
-    { profile: 'dispatch', cwd: dir, repo: 'Bumoro/x', branch: 'b', prompt: '!touch /tmp/ck-bang-probe' },
+    { profile: 'dispatch', cwd: dir, repo: 'acme/x', branch: 'b', prompt: '!touch /tmp/ck-bang-probe' },
     { profile: 'nondev', createdBy: { scope: 'peer', id: 'p' }, prompt: 'fix the bug\n!rm x' },
     { createdBy: { scope: 'hermes', id: 'h' }, namePrefix: 'ck-h-', prompt: '/compact' },
   ];

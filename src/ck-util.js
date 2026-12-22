@@ -50,7 +50,8 @@ globalThis.Ck = (() => {
   function errorText(code, { host = 'this Mac', detail, state } = {}) {
     code = String(code || 'Could not complete the request.');
     if (code === 'draft present' || detail === 'left in input box') return `There's unsent text in that chat's input box on ${host}. Clear it there, then send again.`;
-    if (code === 'busy') return 'That chat is still working.';
+    if (code === 'busy') return detail === 'command' ? 'That chat is still working. Send it when the chat is free.' : 'That chat is still working.';
+    if (code === 'panel open') return 'A Claude panel is open. Close it first.';
     if (code === 'approval pending') return 'That chat is waiting on a question. Answer it first.';
     if (code === 'pane unavailable') return "Couldn't read the chat screen.";
     if (code === 'offline' || code === 'stale' || state === 'offline' || state === 'stale') return `${host} is offline.`;

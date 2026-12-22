@@ -1,0 +1,50 @@
+
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;248mv2.1.355[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;248mOpus 5.6 · API Usage Billing[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;248m/Users/sample/pppppppppppppppppppppppppppppppppppppp/work[39m
+
+
+[38;5;248m[48;5;236m❯ [38;5;231mhello[39m
+[49m
+[38;5;231m⏺[39m ok
+
+[38;5;248m✻[39m [38;5;248mBaked for 0s · done 4:58 PM[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/resume[39m [49m
+[38;5;248m  ⎿  [39mResume cancelled
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/agents[39m
+[38;5;248m[49m  ⎿  [39mThe /agents wizard has been removed.
+
+     Ask Claude to create or update subagents for you (e.g. "create a code-reviewer subagent that ..."),
+     or edit the files directly:
+       • .claude/agents/       (this project)
+       • /Users/sample/pppppppppppppppppppppppppppppppppppppp/cfg/agents/     (all projects)
+
+     Docs: [94m]8;id=zu4zy1;https://code.claude.com/docs/en/sub-agents\https://code.claude.com/docs/en/sub-agents[39m]8;;\
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/mcp[39m
+[38;5;248m[49m  ⎿  [39mNo MCP servers loaded. If you just added one, restart Claude Code. If you declined a project's server, run [38;5;153mclaude mcp reset-project-choices[39m, then restart.
+     For config problems, run [38;5;153mclaude doctor[39m. To add one, run [38;5;153mclaude mcp --help[39m or see [94m]8;id=c415zw;https://code.claude.com/docs/en/mcp\https://code.claude.com/docs/en/mcp[39m]8;;\
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/memory[39m [49m
+[38;5;248m  ⎿  [39mClosed memory
+
+
+
+
+
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mSelect model[0m
+  [38;5;248mYour pick is the default for new sessions. For other models, use --model.[39m
+
+  [38;5;153m❯[39m [38;5;248m1. [38;5;114mDefault (recommended)[39m [38;5;114m✔[39m  [38;5;248mUse the default model (currently [38;5;174mOpus 5.6[38;5;248m) · $4/$20 per Mtok[39m
+    [38;5;248m2. [39mOpus                     [38;5;174mOpus 5.6[38;5;248m · For complex work and everyday tasks · $4/$20 per Mtok[39m
+    [38;5;248m3. [39mFable                    [38;5;248mFable 5.2 · For your toughest challenges · $8/$40 per Mtok[39m
+    [38;5;248m4. [39mSonnet                   [38;5;248mSonnet 5.6 · Most efficient for simpler tasks · $2/$10 per Mtok[39m
+    [38;5;248m5. [39mHaiku                    [38;5;248mHaiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)[39m
+
+  [38;5;174m◐[38;5;248m Medium effort (default) ←/→ to adjust[39m
+
+  [38;5;248m↑/↓ to navigate · s to use this session only · enter to save · esc to cancel[39m

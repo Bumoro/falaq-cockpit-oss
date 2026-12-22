@@ -1,0 +1,50 @@
+
+[38;5;248m[48;5;236m❯ [38;5;231mhello[39m
+
+[38;5;231m[49m⏺[39m ok
+
+[38;5;248m✻[39m [38;5;248mBaked for 0s · done 4:58 PM[39m
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  [1mResume session[38;5;248m (1 of 17)[0m
+
+  [38;5;248m⌕ type to search[39m
+    [38;5;248mwork[39m
+
+  [38;5;153m❯[39m [38;5;153mhello[39m
+    [38;5;248m2 hours ago · HEAD · 160.3KB[39m
+
+    hello
+    [38;5;248m2 hours ago · HEAD · 160.3KB[39m
+
+    hello /co /cle /co
+    [38;5;248m2 hours ago · HEAD · 158.7KB[39m
+
+    hello
+    [38;5;248m2 hours ago · HEAD · 191.5KB[39m
+
+    /clear
+    [38;5;248m2 hours ago · HEAD · 2.7KB[39m
+
+    hello
+    [38;5;248m2 hours ago · HEAD · 190.6KB[39m
+
+    /clear
+    [38;5;248m2 hours ago · HEAD · 4.7KB[39m
+
+    hello
+    [38;5;248m2 hours ago · HEAD · 188.5KB[39m
+
+    (session)
+    [38;5;248m2 hours ago · HEAD · 1.8KB[39m
+
+    (session)
+    [38;5;248m2 hours ago · HEAD · 1.8KB[39m
+
+    second line
+    [38;5;248m2 hours ago · HEAD · 164.4KB[39m
+
+    /compact
+    [38;5;248m2 hours ago · HEAD · 3.1KB[39m
+    [38;5;248m↓ 5 more[39m
+
+  [38;5;248m↑/↓ to navigate · space to preview · enter to resume · ctrl+a to show all projects · ctrl+b to only show current branch · ctrl+r to rename · esc to close[39m

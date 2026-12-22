@@ -27,8 +27,9 @@
   function extractFences(source) {
     const blocks = [];
     const prefix = tokenPrefix(source, 'F');
-    const pattern = /^ {0,3}```([^`\n]*)[ \t]*(?:\r?\n|$)([\s\S]*?)(?:\r?\n {0,3}```[ \t]*(?=\r?\n|$)|^ {0,3}```[ \t]*(?=\r?\n|$)|(?![\s\S]))/gm;
-    const value = source.replace(pattern, (_, language, code) => {
+    // A fence of N backticks closes on a line of at least N, so a longer fence can hold ``` (CommonMark).
+    const pattern = /^ {0,3}(`{3,})([^`\n]*)[ \t]*(?:\r?\n|$)([\s\S]*?)(?:\r?\n {0,3}\1`*[ \t]*(?=\r?\n|$)|^ {0,3}\1`*[ \t]*(?=\r?\n|$)|(?![\s\S]))/gm;
+    const value = source.replace(pattern, (_, fence, language, code) => {
       const index = blocks.push({ language: language.trim(), code }) - 1;
       return `\n${prefix}${index}\u0003\n`;
     });
