@@ -90,3 +90,12 @@ test('the Developer view switch repaints at once without waiting for the More re
   assert.doesNotMatch(page.ctx.CkMore.html(ctx), /<h2>(Queue|Automation)<\/h2>/);
   release();
 });
+
+test('a disabled check cannot advertise automatic updates or a stale release', async () => {
+  const update = { checkEnabled: false, autoEnabled: true, behind: 1 };
+  const page = ckPage({ respond: url => url === '/api/update' ? update : local[url] || {} });
+  await page.ctx.CkMore.load();
+  const html = page.ctx.CkMore.html(ctx);
+  assert.match(html, /Update checks are turned off/);
+  assert.doesNotMatch(html, /data-more="update-(auto|check|apply)"/);
+});

@@ -85,9 +85,19 @@ globalThis.CkMore = (() => {
   }
   function cockpitHtml() {
     const u = data.update || {}, behind = typeof u.behind === 'number' ? u.behind : u.behind ? 1 : 0;
-    const status = u.status === 'started' ? 'Updating…' : behind && !u.blocked && !u.dirty && !u.aheadOrDiverged ? 'A new version is available' : u.blocked || u.error ? 'Update check blocked' : 'Up to date';
-    return rows([lr('Version', esc(status) + (u.lastCheckAt ? ' · checked ' + since(u.lastCheckAt) : ''), status === 'A new version is available' ? button('data-more="update-apply"', 'Update now', ' primary') : button('data-more="update-check"', 'Check now')),
-      lr('Update by itself', 'Installs new versions when they are ready', toggle('update-auto', u.autoEnabled, 'Update by itself')),
+    const disabled = u.checkEnabled === false;
+    const blocked = { 'dirty-tree': 'Local changes are blocking updates', diverged: 'Local commits need to be reconciled', 'no-repo': 'No update checkout is configured' };
+    let status = u.checkedAt ? 'Up to date' : 'Not checked yet';
+    let action = button('data-more="update-check"', 'Check now');
+    if (disabled) { status = 'Update checks are turned off'; action = ''; }
+    else if (u.status === 'started') { status = 'Updating…'; action = ''; }
+    else if (u.blocked || u.error) status = blocked[u.blocked] || 'Update check blocked';
+    else if (behind && !u.dirty && !u.aheadOrDiverged) {
+      status = 'A new version is available';
+      action = button('data-more="update-apply"', 'Update now', ' primary');
+    }
+    return rows([lr('Version', esc(status) + (u.checkedAt ? ' · checked ' + since(u.checkedAt) : ''), action),
+      lr('Update by itself', disabled ? 'Unavailable while update checks are off' : 'Installs new versions when they are ready', disabled ? '' : toggle('update-auto', u.autoEnabled, 'Update by itself')),
       lr('Older pages', 'Phone view, friendly chat and Mission control', '<a class="btn" href="/home">Open</a>'),
       lr('Help', 'How chats, approvals and pairing work', '<a class="btn" href="/help">Open</a>')]);
   }

@@ -410,3 +410,13 @@ test('mac() is empty until the stream says hello, then names this Mac', async ()
   h.stream().emit('hello', { v: 0, mac: 'laptop' });
   assert.equal(h.store.mac(), 'laptop');
 });
+
+test('watching a live Codex chat refreshes rollout state without a Claude hook', async () => {
+  const h = harness({ respond: url => url === '/api/chats' ? [{name:'ck-live', provider:'codex', alive:true}] : noPeers(url) });
+  h.store.start({chat:'ck-live'});
+  h.stream().emit('hello', {v:0});
+  await h.flush();
+  h.fetches.length = 0;
+  await h.advance(5000);
+  assert.deepEqual(h.urls(), ['/api/sessions']);
+});

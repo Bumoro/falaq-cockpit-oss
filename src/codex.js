@@ -220,6 +220,13 @@ async function blockUsage(startTime, endTime, opts) {
   };
 }
 
+function userMessage(p) {
+  if (p?.type === 'user_message' && typeof p.message === 'string') return p.message;
+  if (p?.type !== 'item_completed' || p.item?.type !== 'UserMessage' || !Array.isArray(p.item.content)) return null;
+  return p.item.content.filter(part => part?.type === 'text' && typeof part.text === 'string')
+    .map(part => part.text).join('\n');
+}
+
 function readInsights(file, cwd) {
   let raw;
   try {
@@ -231,8 +238,9 @@ function readInsights(file, cwd) {
   for (const line of raw.split('\n')) {
     let o; try { o = JSON.parse(line); } catch (e) { continue; }
     const p = o && o.payload;
-    if (o.type === 'event_msg' && p && p.type === 'user_message' && typeof p.message === 'string') {
-      const value = p.message.replace(/\s+/g, ' ').trim();
+    const prompt = o.type === 'event_msg' ? userMessage(p) : null;
+    if (prompt !== null) {
+      const value = prompt.replace(/\s+/g, ' ').trim();
       if (value && prompts[prompts.length - 1] !== value) prompts.push(value);
     }
     if (o.type === 'response_item' && p && p.type === 'function_call' && p.call_id) calls.set(p.call_id, p);
@@ -307,4 +315,4 @@ function activeTasks(opts) {
   if (!opts) { _cache = out; _cacheAt = Date.now(); }
   return out;
 }
-module.exports = { readMeta, activeTasks, readInsights, blockUsage };
+module.exports = { readMeta, activeTasks, readInsights, userMessage, blockUsage };

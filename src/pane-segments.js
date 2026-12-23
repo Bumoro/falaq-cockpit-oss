@@ -12,6 +12,7 @@ const codexModelFooter = row => {
 };
 // A non-empty 0.162 composer hides shortcuts, leaving only the warning counter.
 // 0.175 prefixes it with the agents hint.
+const codexQueueFooter = row => /^\s*tab to queue message(?:\s{2,}⚠ [1-9]\d* warnings? · f2 to view)?\s*$/.test(row);
 const codexShortcutFooter = row => /^(?:\s*(?:← for agents · )?\? for shortcuts(?:\s{2,}⚠ [1-9]\d* warnings? · f2 to view)?|\s+⚠ [1-9]\d* warnings? · f2 to view)\s*$/.test(row);
 
 // The list Claude 2.1.346 draws under the mode row while background agents work, with the main thread
@@ -83,7 +84,7 @@ function segment(pane, provider = 'claude') {
   if (provider === 'codex') {
     const last = visible.length - 1;
     // 0.175 shows "tab to queue message" instead of shortcuts while busy; codexIdleFooter still treats that as not idle.
-    const footer = codexShortcutFooter(visible[last] || '') || /^\s*tab to queue message(?:\s{2,}⚠ [1-9]\d* warnings? · f2 to view)?\s*$/.test(visible[last] || '') ? last - 1 : last;
+    const footer = codexShortcutFooter(visible[last] || '') || codexQueueFooter(visible[last] || '') ? last - 1 : last;
     // 0.175 draws the composer between two equal full-width rules, directly above the model footer.
     const rule = footer - 1, topRule = codexModelFooter(visible[footer] || '') && border(visible[rule] || '')
       ? visible.findLastIndex((row, i) => i < rule && border(row)) : -1;
@@ -198,4 +199,4 @@ function claudePanel(pane) {
   return { text: rows.slice(top + 1, -1).join('\n').replace(/\s+$/, '').slice(-6000), hint };
 }
 
-module.exports = { segment, promptIsBack, agentsListed, claudePanel, MODE_LABEL, withoutNotices, visibleRow: plain, codexModelFooter, codexShortcutFooter };
+module.exports = { segment, promptIsBack, agentsListed, claudePanel, MODE_LABEL, withoutNotices, visibleRow: plain, codexModelFooter, codexShortcutFooter, codexQueueFooter };

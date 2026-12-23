@@ -56,7 +56,16 @@ function consume(s, line) {
       }
       return;
     }
-    if (t === 'user_message') { s.promptCount++; s.lastPromptAt = Date.parse(o.timestamp) || 0; s.lastPrompt = typeof p.message === 'string' ? p.message : ''; add(s, 'you', p.message, o.timestamp, 'event'); return; }
+    const prompt = require('./codex').userMessage(p);
+    if (prompt !== null) {
+      const key = 'you\0' + prompt;
+      if (s.seen.has(key) && s.seen.get(key) !== t) { s.seen.delete(key); return; }
+      s.promptCount++;
+      s.lastPromptAt = Date.parse(o.timestamp) || 0;
+      s.lastPrompt = prompt;
+      add(s, 'you', prompt, o.timestamp, t);
+      return;
+    }
     if (t === 'agent_message') { add(s, 'claude', p.message, o.timestamp, 'event'); return; }
     if (t === 'token_count') {
       const tokens = p.info?.last_token_usage?.total_tokens, limit = p.info?.model_context_window;
@@ -128,6 +137,10 @@ function correlationTasks(root) {
   while (correlationScans.size > 8) correlationScans.delete(correlationScans.keys().next().value);
   return tasks;
 }
+function hasRun(chat) {
+  const root = path.resolve(sessionsRoot());
+  return correlations.has(root + '\0' + chat.cwd) || correlationTasks(root).some(s => s.cwd === chat.cwd);
+}
 function correlatedRollout(chat) {
   if (chat?.provider !== 'codex' || !chat.cwd) return null;
   const root = path.resolve(sessionsRoot()), key = root + '\0' + chat.cwd;
@@ -144,4 +157,4 @@ function correlatedRollout(chat) {
   correlations.set(key, matches[0].rolloutPath);
   return matches[0].rolloutPath;
 }
-module.exports = { sessionsRoot, resolveInJail, readRollout, correlatedRollout, clearCache() { cache.clear(); correlations.clear(); correlationScans.clear(); } };
+module.exports = { sessionsRoot, resolveInJail, readRollout, correlatedRollout, hasRun, clearCache() { cache.clear(); correlations.clear(); correlationScans.clear(); } };

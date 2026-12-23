@@ -134,8 +134,15 @@ globalThis.CkStore = (() => {
       stopPolling();
       setStatus('live');
       clearInterval(sessionsTimer);
-      // Sessions also carry transcript- and pane-derived fields no file stamp sees; re-read them now and then.
-      sessionsTimer = setInterval(() => refresh('sessions').catch(() => null), SESSIONS_MS);
+      // Codex writes its own rollout outside the session directory monitored by the stream.
+      let elapsed = 0;
+      sessionsTimer = setInterval(() => {
+        elapsed += POLL_MS;
+        const openCodex = watched && values.get('chats')?.some(c => c.name === watched && c.provider === 'codex' && c.alive);
+        if (!openCodex && elapsed < SESSIONS_MS) return;
+        elapsed = 0;
+        refresh('sessions').catch(() => null);
+      }, POLL_MS);
       refreshAll();
     });
     source.addEventListener('change', event => {

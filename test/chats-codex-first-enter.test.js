@@ -5,14 +5,14 @@ const path = require('node:path');
 const os = require('node:os');
 
 const prompt = 'Reply with exactly OK';
-const ready = 'OpenAI Codex (v0.162.1)\n\n› \x1b[2mAsk Codex to do anything\x1b[0m\n\n  gpt-6-astra medium · /tmp/codex-test\n';
+const ready = '  >_ OpenAI Codex (v0.162.1)\n\n› \x1b[2mAsk Codex to do anything\x1b[0m\n\n  gpt-6-astra medium · /tmp/codex-test\n';
 const pasted = ready.replace('\x1b[2mAsk Codex to do anything\x1b[0m', prompt);
 // Explicitly synthetic transitions: the composer can remain painted briefly
 // after submission, so activity must prevent another Enter despite exact text.
 const working = pasted.replace('\n\n› ', '\n\n• Working (esc to interrupt)\n\n› ');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture } = {}) {
+function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture, queued = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-codex-first-enter-'));
   const env = {
     COCKPIT_DIR: dir,
@@ -23,7 +23,7 @@ function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture } = {})
   };
   const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   fs.mkdirSync(env.CK_CODEX_DIR);
-  fs.writeFileSync(path.join(dir, 'options.json'), JSON.stringify({ acceptAfterMs, activityOnCapture, firstCapture, ready, pasted, working }));
+  fs.writeFileSync(path.join(dir, 'options.json'), JSON.stringify({ acceptAfterMs, activityOnCapture, firstCapture, ready, pasted, working, queued }));
   fs.writeFileSync(env.CK_TMUX_BIN, `#!${process.execPath}
 const fs = require('node:fs');
 const dir = __dirname;
@@ -47,7 +47,8 @@ if (args[0] === 'capture-pane') {
   } else if (options.activityOnCapture && state.capturesAfterEnter === options.activityOnCapture) {
     state.activityObservedAtEnterCount = state.enters.length;
     output = options.working;
-  } else output = state.submissions ? options.working : state.pastedAt ? options.pasted : options.ready;
+  } else output = state.submissions ? options.working : state.pastedAt ? options.pasted +
+    (options.queued ? '  tab to queue message' : '') : options.ready;
 }
 fs.writeFileSync(file, JSON.stringify(state));
 process.stdout.write(output);
@@ -95,6 +96,7 @@ test('Codex first prompt: stale ghost suggestion then ignored Enter until 5500ms
       assert.equal(state.calls[index - 1].includes('-S'), false, 'guard examines current screen');
     }
   }
+  assert.ok(state.calls.find(args => args[0] === 'paste-buffer').includes('-p'));
   assert.ok(record.firstPromptSentAt);
   assert.equal(record.lastSubmitAt, record.firstPromptSentAt);
   assert.equal(record.pendingPrompt, undefined);
@@ -170,4 +172,13 @@ test('Codex first prompt: an Enter ignored for about 20 s is still delivered by 
   assert.equal(state.calls.filter(args => args[0] === 'paste-buffer').length, 1);
   assert.ok(record.firstPromptSentAt);
   assert.equal(record.promptUndelivered, undefined);
+});
+
+test('Codex startup queue hint with the untouched first draft retries Enter without pasting twice', async t => {
+  const h = harness(t, { acceptAfterMs: 2500, queued: true });
+  const chat = await h.result;
+  for (let i = 0; i < 80 && h.chats.isSettling(chat.name); i++) await delay(200);
+  assert.equal(h.state().submissions, 1);
+  assert.equal(h.state().calls.filter(args => args[0] === 'paste-buffer').length, 1);
+  assert.ok(h.chats.loadChatsStrict().find(c => c.name === chat.name).firstPromptSentAt);
 });

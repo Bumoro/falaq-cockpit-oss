@@ -8,3 +8,4 @@ server*.pid
 src/config.json
 .claude/worktrees/
 graphify-out/
+src/models-cache.json

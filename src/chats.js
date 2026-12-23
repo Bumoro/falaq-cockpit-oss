@@ -78,6 +78,17 @@ function shq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
 // the non-dev is allowed to write. Overridable for tests.
 function nondevRoot() { return process.env.CK_NONDEV_ROOT || path.join(os.homedir(), '.cockpit-nondev'); }
 function dispatchRoot() { return process.env.CK_DISPATCH_ROOT || path.join(os.homedir(), '.cockpit-dispatch'); }
+// Codex can leave the queue hint on an unsubmitted first draft while MCP starts.
+function codexLaunchDraft(parts, chat) {
+  const { codexQueueFooter, codexModelFooter, visibleRow } = require('./pane-segments');
+  const footer = parts.footer.map(visibleRow);
+  if (parts.status.length || parts.dialog || footer.length !== 2 ||
+      !codexModelFooter(footer[0]) || !codexQueueFooter(footer[1])) return false;
+  const above = parts.transcript.map(visibleRow).join('\n');
+  return /OpenAI Codex \(v[\d.]+\)/.test(above) &&
+    !/^\s*(?:[›❯•◦]|>(?!_))|esc to interrupt|Hooks need review|Trust this folder|Update now/im.test(above) &&
+    !require('./codex-rollout').hasRun(chat);
+}
 function codexLaunchRoot() { return process.env.CK_CODEX_LAUNCH_ROOT || path.join(os.homedir(), '.cockpit-codex'); }
 function tmuxBin() {
   if (process.env.CK_TMUX_BIN) return process.env.CK_TMUX_BIN;
@@ -484,7 +495,13 @@ function sendInput(name, text, { beforeEnter, onDraftRefusal, provider, queued =
   // Guarded API input uses a buffer, then the fresh readiness check before Enter.
   // Internal startup/wrap callers retain their existing literal-key delivery.
   refuseWhileCommandTyping(name);
-  if (beforeEnter) return bufferedInput(name, clean, { beforeEnter, onDraftRefusal, provider: provider ?? loadChats().find(chat => chat.name === name && !chat.closed)?.provider, bracketed: false, allowDraft: queued, deferSubmitRecording });
+  if (beforeEnter) {
+    provider ??= loadChats().find(chat => chat.name === name && !chat.closed)?.provider;
+    // Without paste delimiters Codex can absorb the following Enter as a newline.
+    const value = provider === 'codex' ? clean.replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
+    if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed: provider === 'codex', allowDraft: queued, deferSubmitRecording });
+    return;
+  }
   tmux(['send-keys', '-t', '=' + name + ':0', '-l', clean]);
   tmux(['send-keys', '-t', '=' + name + ':0', 'Enter']);
   recordFirstPromptSent(name);
@@ -1312,13 +1329,13 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
           const draft = provider === 'codex' ? inputDraft(pane, provider) : composer;
           retryForbidden ||= echoes > 0 || !!parts.dialog || (!!parts.composer && !!draft && !exact);
           const idle = provider === 'codex' ? require('./input-policy').codexIdleFooter(pane) : require('./input-policy').idleFooter(pane);
-          return { exact, retryable: exact && idle && !parts.dialog && !retryForbidden };
+          const startup = provider === 'codex' && !idle && exact && !submissionObserved && !retryForbidden && codexLaunchDraft(parts, chat);
+          return { exact, startup, retryable: exact && (idle || startup) && !parts.dialog && !retryForbidden };
         };
         const confirmSubmission = async () => {
           const deadline = enterAt + confirmMs;
           // Preserve Claude's one retry. Codex may ignore an early Enter, so
           // allow spaced attempts within the confirmation window, the last one late.
-          // Codex: four early retries, and one kept for late in the window (its MCP start can run long).
           const maxRetries = provider === 'codex' ? 5 : 1;
           let retries = 0, nextRetryAt = enterAt + 4000, latest;
           for (;;) {
@@ -1378,7 +1395,7 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
           // Typing hides shortcut hints in recent Claude builds; the API idle guard
           // also accepts the mode-only footer while refusing running/dialog states.
           const ready = provider === 'codex' ? require('./input-policy').codexIdleFooter : require('./input-policy').idleFooter;
-          if (!ready(current)) refuseFirstPrompt('chat is not idle', current, 'before-enter');
+          if (!ready(current) && !submissionState(current).startup) refuseFirstPrompt('chat is not idle', current, 'before-enter');
           if (!retry) enterAt = Date.now();
         };
         try {

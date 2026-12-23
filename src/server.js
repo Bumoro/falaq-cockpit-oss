@@ -552,16 +552,16 @@ function answerRecoveryId(snapshot) {
     answer.answeredAt > answer.episodeAt && !(chat.answeredInputSentAt >= answer.answeredAt)
     ? JSON.stringify(answer) : null;
 }
-function inputCheck(name, actor, queue, recovery = null) {
+function inputCheck(name, actor, queue, recovery = null, expectedDraft) {
   let snapshot;
   try { snapshot = inputSnapshot(name, actor, queue); }
   catch (e) { if (e.conflict) return e.conflict; throw e; }
   const answeredRecovery = recovery !== null && answerRecoveryId(snapshot) === recovery;
   if (recovery !== null && !answeredRecovery) return { error: 'busy', state: snapshot.state };
-  return require('./input-policy').checkInput({ ...snapshot, answeredRecovery }) || queuedPanelConflict(snapshot);
+  return require('./input-policy').checkInput({ ...snapshot, answeredRecovery, expectedDraft }) || queuedPanelConflict(snapshot);
 }
-function requireInputReady(name, actor, queue, recovery = null) {
-  const conflict = inputCheck(name, actor, queue, recovery);
+function requireInputReady(name, actor, queue, recovery = null, expectedDraft) {
+  const conflict = inputCheck(name, actor, queue, recovery, expectedDraft);
   if (conflict) throw Object.assign(new Error(conflict.error), { status: 409, conflict });
 }
 async function prepareInput(name, actor, queue) {
@@ -710,8 +710,9 @@ async function chatInputAction(name, body, actor) {
     // Automation preflight refuses an existing draft. After our paste, keep
     // the same answer binding and fresh dialog/footer checks before Enter.
     const live = () => { refuseWhileAnswering(name); if (actor.deadline != null && !(Date.now() <= actor.deadline)) throw Object.assign(new Error('request expired'), { status: 409, conflict: { error: 'request expired' } }); };
-    const beforeEnter = () => { live(); requireInputReady(name, inputActor, body.queue, recovery); live(); };
-    beforeEnter();
+    const check = expectedDraft => { live(); requireInputReady(name, inputActor, body.queue, recovery, expectedDraft); live(); };
+    check();
+    const beforeEnter = () => check(inputActor === 'ui' && chat?.provider === 'codex' ? line : undefined);
     if (body.checkOnly === true) return actionResult(200, { ok: true });
     let panel = null;
     if (command) panel = await chatsMod.sendCommand(name, line, { beforeEnter, provider: 'claude', settle: () => settleAfterCommand(name) });

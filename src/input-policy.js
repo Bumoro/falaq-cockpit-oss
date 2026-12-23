@@ -1,4 +1,4 @@
-const { segment, MODE_LABEL, withoutNotices, codexModelFooter, codexShortcutFooter, visibleRow: stripVTControlCharacters } = require('./pane-segments');
+const { segment, MODE_LABEL, withoutNotices, codexModelFooter, codexShortcutFooter, codexQueueFooter, visibleRow: stripVTControlCharacters } = require('./pane-segments');
 
 const SHORTCUTS_ROW = new RegExp('^\\s*(?:' + MODE_LABEL + '\\s*·\\s*|(?:⏸|⏵⏵|▸▸)\\s*)?\\? for shortcuts(?:\\s*·\\s*← for agents)?\\s*$');
 const MODE_ITEM = new RegExp('^' + MODE_LABEL + '(?: \\(shift\\+tab to cycle\\))?$');
@@ -68,25 +68,26 @@ function screenState(pane) {
 
 // Codex has an unboxed composer, a model footer below it, and
 // a live activity row immediately above it. Composer prose is never status.
-function codexIdleFooter(pane, parts = segment(pane, 'codex')) {
+function codexIdleFooter(pane, parts = segment(pane, 'codex'), expectedDraft = '') {
   if (!parts.composer || parts.dialog) return false;
   // 0.162 adds a shortcuts row, optionally with a warning counter; a non-empty
   // composer can leave only the right-aligned warning counter on that row.
   // Every footer row must match the allowlist; unknown suffixes fail closed.
   const footer = parts.footer.map(stripVTControlCharacters);
+  const owned = expectedDraft && parts.composer.text === expectedDraft && !parts.status.length;
   if (footer.length < 1 || footer.length > 2 || !codexModelFooter(footer[0]) ||
-      (footer.length === 2 && !codexShortcutFooter(footer[1]))) return false;
+      (footer.length === 2 && !codexShortcutFooter(footer[1]) && !(owned && codexQueueFooter(footer[1])))) return false;
   const status = parts.status.map(stripVTControlCharacters);
   return !status.some(row => /esc to interrupt/i.test(row)) &&
     !/^\s*[•◦]\s+(?:Working\b|.*\(\d+(?:[smh]|\s*(?:seconds?|minutes?|hours?))\b)/i.test(status.join(' '));
 }
 
-function checkInput({ actor, queue, pending, state, pane, provider = 'claude', session = {}, chat = {}, settling = false, answeredRecovery = false, hookChanged = false }) {
+function checkInput({ actor, queue, expectedDraft, pending, state, pane, provider = 'claude', session = {}, chat = {}, settling = false, answeredRecovery = false, hookChanged = false }) {
   if (hookChanged) return { error: 'busy', state };
   const queued = actor === 'ui' && queue === true;
   if (provider === 'codex' && !queued) {
     if (pending.kind !== 'none') return { error: 'approval pending', pending };
-    return state === 'idle' && codexIdleFooter(pane) ? null : { error: 'busy', state };
+    return state === 'idle' && codexIdleFooter(pane, undefined, expectedDraft) ? null : { error: 'busy', state };
   }
   if (pending.kind !== 'none') return { error: 'approval pending', pending };
   // Compatibility with upstream PR #7:

@@ -111,3 +111,21 @@ test('sessions root accepts arbitrary direct directories as well as Codex home d
  process.env.CK_CODEX_DIR=path.dirname(f.file);assert.equal(rollout.sessionsRoot(),path.dirname(f.file));assert.equal(rollout.resolveInJail(f.file),fs.realpathSync(f.file));
  f.append(event('task_started',{turn_id:'a'}));f.append(event('task_complete',{turn_id:'a'}));assert.equal(f.read().state,'idle');
 });
+
+test('Codex completed user items count once per turn without collecting injected context', t => {
+ const item=event('item_completed',{item:{type:'UserMessage',content:[
+  {type:'text',text:'first'},{type:'image',url:'private'},{type:'text',text:'second'}
+ ]}});
+ const f=setup(t,[event('task_started'),{type:'response_item',payload:{type:'message',role:'user',content:[{type:'input_text',text:'context'}]}},item]);
+ assert.equal(f.read().promptCount,1);
+ assert.equal(f.read().lastPrompt,'first\nsecond');
+ assert.equal(f.read().lastPromptAt,Date.parse(item.timestamp));
+ f.append(event('user_message',{message:'first\nsecond'}));
+ f.append(event('task_complete'));
+ assert.equal(f.read().turns.length,1);
+ assert.equal(f.read().state,'idle');
+ f.append(event('task_started'));
+ f.append(item);
+ assert.equal(f.read().promptCount,2);
+ assert.deepEqual(require('../codex').readInsights(f.file).prompts,['first second']);
+});

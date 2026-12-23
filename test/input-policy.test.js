@@ -467,3 +467,15 @@ test('W1: text in the box hides "↓ to manage"; the agents list under it is sti
   }
   for (const row of ['Do you want to proceed?', 'The agents are listed here', 'manual mode on is what you want', 'paste again to expand the list']) assert.match(segment(typed(row + list)).footer.join('\n'), /general-purpose/, 'not a list: ' + row);
 });
+
+test('Codex queue hint is safe only after our exact paste on an idle rollout', () => {
+  const pane = 'OpenAI Codex (v0.177.4)\n──────\n› My draft\n──────\n  GPT-6.3-Astra medium · ~/work\n  tab to queue message';
+  const idle = { actor:'ui', provider:'codex', state:'idle', pending:{kind:'none'}, pane };
+  assert.equal(checkInput(idle).error, 'busy');
+  const pasted = { ...idle, expectedDraft:'My draft' };
+  assert.equal(checkInput(pasted), null);
+  assert.equal(checkInput({...pasted, state:'running'}).error, 'busy');
+  assert.equal(checkInput({...pasted, expectedDraft:'Different draft'}).error, 'busy');
+  assert.equal(checkInput({...pasted, pane:pane.replace('──────', '• Working (esc to interrupt)\n──────')}).error, 'busy');
+  assert.equal(checkInput({...pasted, pending:{kind:'permission'}}).error, 'approval pending');
+});
