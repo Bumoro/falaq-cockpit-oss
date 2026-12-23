@@ -75,12 +75,20 @@ function codexDraftMatches(text, value) {
     const length = Array.from(value).length;
     return length > 1000 && text === '[Pasted Content ' + length + ' chars]';
   }
-  const expected = value.trim().replace(/\t/g, ' ');
+  const expected = value.trim();
   let offset = 0;
   for (const row of text.split('\n')) {
-    const visible = row.trim();
-    if (!expected.startsWith(visible, offset)) return false;
-    offset += visible.length;
+    for (const part of row.trim().match(/[^ \t]+|[ \t]+/g) || []) {
+      if (/^[ \t]/.test(part)) {
+        const start = offset;
+        while (expected[offset] === ' ' || expected[offset] === '\t') offset++;
+        const gap = expected.slice(start, offset);
+        if (gap !== part && !gap.includes('\t')) return false;
+      } else {
+        if (!expected.startsWith(part, offset)) return false;
+        offset += part.length;
+      }
+    }
     while (offset < expected.length && /\s/.test(expected[offset])) offset++;
   }
   return offset === expected.length;

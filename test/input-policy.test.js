@@ -492,7 +492,11 @@ test('Codex recognizes its own rendered paste after a finished answer, for UI an
     assert.equal(check('x'.repeat(1596), '[Pasted Content 1595 chars]', actor).error, 'busy');
     assert.equal(check('onetwo', 'one\n  two', actor), null);
     assert.equal(check('see https://aaaabbbb now', 'see\n  https://aaaa\n  bbbb now', actor), null);
-    assert.equal(check('a\tb\nc', 'a b\n  c', actor), null);
+    for (const gap of [' ', '    ', '\t']) {
+      assert.equal(check('a\tb\nc', 'a' + gap + 'b\n  c', actor), null);
+    }
+    assert.equal(check('a b', 'a    b', actor).error, 'busy');
+    assert.equal(check('a\tb', 'ab', actor).error, 'busy');
     assert.equal(check('foo bar', 'foobar', actor).error, 'busy');
     assert.equal(check('one two', 'one\n  other', actor).error, 'busy');
     assert.equal(check('one two', 'one two', actor, '• Working (3s • esc to interrupt)').error, 'busy');

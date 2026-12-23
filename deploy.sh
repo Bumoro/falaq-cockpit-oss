@@ -221,10 +221,8 @@ mv "$MIRROR/.repo-root.deploy-tmp" "$MIRROR/.repo-root"
 
 echo "Verifying sync..."
 for f in $WHITELIST; do
-  SRC_SUM="$(shasum "$(source_file "$f")" | awk '{print $1}')"
-  MIRROR_SUM="$(shasum "$MIRROR/$f" | awk '{print $1}')"
-  if [ "$SRC_SUM" != "$MIRROR_SUM" ]; then
-    echo "Checksum mismatch after sync: $f" >&2
+  if ! cmp -s "$(source_file "$f")" "$MIRROR/$f"; then
+    echo "File mismatch after sync: $f" >&2
     exit 1
   fi
 done
