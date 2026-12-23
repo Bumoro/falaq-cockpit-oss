@@ -80,7 +80,9 @@ To get a phone push when a session stays in **Needs You**, set `notify.slackChan
 
 macOS (Linux mostly works; the optional desktop launcher is macOS-only). Node ≥ 20. `tmux` + the `claude` CLI for controlled chats (monitoring works without them). Optional extras: `ccusage` (usage gauges), `gh`, a Slack incoming webhook for watchers, and a Slack bot token plus channel for phone notifications.
 
-On macOS and Linux, new and resumed chats inherit a soft process limit of 1,536 or the existing lower limit. The limit counts processes across your account on macOS and threads across your account on Linux. Only the chat and its descendants receive this limit. If a command reports “Resource temporarily unavailable”, check Activity Monitor for a growing number of workers before retrying.
+On macOS and Linux, new and resumed chats inherit a soft process limit of 1,536 or the existing lower limit. The limit counts processes across your account on macOS and threads across your account on Linux. Only the chat and its descendants receive this limit. If a command reports “Resource temporarily unavailable”, check for a growing number of workers in Activity Monitor or `ps` before retrying.
+
+When copying a Next.js project into a temporary workspace, exclude `.next`. A copied Turbopack cache can cause a single page request to start a growing number of PostCSS workers. If this happens, stop that development server and move `.next/dev/cache/turbopack` out of the project before restarting. For reproducible tests, [disable the development disk cache](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackFileSystemCache) in the test project.
 
 On Windows, install and run Cockpit inside WSL 2 with Linux Node.js and tmux. Native Windows lacks the Unix process controls Cockpit uses. Run as a regular Linux user because root bypasses the process limit. For a privileged container, set a container PID limit as well.
 

@@ -144,8 +144,10 @@ test('chat shells drop stale launchd state and bound descendant processes', { sk
   fi`));
   await new Promise((resolve, reject) => chats.resumeChat('ck-old', e => e ? reject(e) : resolve()));
   await new Promise((resolve, reject) => chats.createChat({ title: 'bounded', cwd: os.homedir(), profile: 'dev', model: 'haiku', effort: 'low' }, e => e ? reject(e) : resolve()));
+  const inherited = require('child_process').execFileSync('/bin/bash', ['-c', 'ulimit -Su'], { encoding: 'utf8' }).trim();
+  const expected = 'unset ' + (inherited === 'unlimited' ? 1536 : Math.min(Number(inherited), 1536));
   assert.deepEqual(fs.readFileSync(path.join(dir, 'limits'), 'utf8').trim().split('\n'),
-    ['unset 1536', 'unset 1024', 'unset 1536', 'unset 1024']);
+    [expected, 'unset 1024', expected, 'unset 1024']);
 });
 
 test('Cockpit create and resume scrub shell environment at launch without granting rg eligibility', async t => {
