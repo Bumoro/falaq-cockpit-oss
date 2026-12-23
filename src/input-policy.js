@@ -1,4 +1,4 @@
-const { segment, MODE_LABEL, withoutNotices, codexModelFooter, codexShortcutFooter, codexQueueFooter, visibleRow: stripVTControlCharacters } = require('./pane-segments');
+const { segment, agyDraft, MODE_LABEL, withoutNotices, codexModelFooter, codexShortcutFooter, codexQueueFooter, visibleRow: stripVTControlCharacters } = require('./pane-segments');
 
 const SHORTCUTS_ROW = new RegExp('^\\s*(?:' + MODE_LABEL + '\\s*·\\s*|(?:⏸|⏵⏵|▸▸)\\s*)?\\? for shortcuts(?:\\s*·\\s*← for agents)?\\s*$');
 const MODE_ITEM = new RegExp('^' + MODE_LABEL + '(?: \\(shift\\+tab to cycle\\))?$');
@@ -75,6 +75,10 @@ function codexDraftMatches(text, value) {
     const length = Array.from(value).length;
     return length > 1000 && text === '[Pasted Content ' + length + ' chars]';
   }
+  return wrappedDraftMatches(text, value);
+}
+
+function wrappedDraftMatches(text, value) {
   const expected = value.trim();
   let offset = 0;
   for (const row of text.split('\n')) {
@@ -118,6 +122,13 @@ function checkInput({ actor, queue, expectedDraft, pending, state, pane, provide
     return state === 'idle' && codexIdleFooter(pane, undefined, expectedDraft) ? null : { error: 'busy', state };
   }
   if (pending.kind !== 'none') return { error: 'approval pending', pending };
+  if (provider === 'agy') {
+    const draft = agyDraft(pane);
+    if (draft && !expectedDraft) return { error: 'draft present' };
+    const ready = actor === 'ui' && !settling && (state == null || state === 'idle') &&
+      (expectedDraft ? draft && wrappedDraftMatches(draft, expectedDraft) : draft === '');
+    return ready ? null : { error: 'busy', state, detail: 'not queueable' };
+  }
   // Compatibility with upstream PR #7:
   // it leaves idle_prompt notifications in idle.
   // Until then, accept only the exact idle notice, with a fresh no-dialog result.

@@ -151,6 +151,40 @@ test('default input still flattens newlines and caps at 4000 characters', async 
     [['send-keys', '-t', '=ck-input:0', 'Enter']]);
 });
 
+test('AGY follow-ups use the live composer without a Claude hook and recheck the draft before Enter', async t => {
+  const { state, post, events } = await fixture(t);
+  const input = (text, opts) => post('/api/chats/ck-agy/input', { text, ...opts });
+  const frame = (draft, hint) => '──────\n> ' + draft + '\n──────\n' + hint + '    auto · Gemini Neon · high';
+  const idle = frame('Auto mode: edits & safe commands auto-approved (shift+tab to cycle)', '? for shortcuts');
+  const pane = text => fs.writeFileSync(path.join(state, 'pane'), text);
+  const after = text => fs.writeFileSync(path.join(state, 'after-paste'), text);
+  pane(idle.replace('? for shortcuts', 'esc to cancel'));
+  assert.equal((await (await input('next')).json()).error, 'busy');
+  fs.unlinkSync(path.join(state, 'sessions', 'ck-agy.json'));
+  for (const blocked of [idle.replace('? for shortcuts', 'esc to cancel'), idle + '\nConfirm?', frame('my draft', ''), '❯ 1. Continue']) {
+    pane(blocked);
+    assert.equal((await input('next')).status, 409);
+    assert.equal((await input('next', { queue: true })).status, 409);
+  }
+  assert.equal(events().some(e => e.args[0] === 'paste-buffer'), false);
+  pane(frame('unsent', ''));
+  assert.equal((await (await input('next')).json()).error, 'draft present');
+  pane(idle);
+  after(frame('changed', ''));
+  const changed = await input('next');
+  assert.equal(changed.status, 409);
+  assert.equal((await changed.json()).detail, 'left in input box');
+  assert.equal(events().some(e => e.args.at(-1) === 'Enter'), false);
+  pane(idle);
+  after(frame('next\n  message', ''));
+  const sent = await input('next message', { queue: true });
+  assert.equal(sent.status, 200);
+  assert.equal((await sent.json()).queued, false);
+  const calls = events();
+  assert.deepEqual(calls.filter(e => e.args[0] === 'paste-buffer').map(e => e.args.includes('-p')), [true, true]);
+  assert.equal(calls.filter(e => e.args.at(-1) === 'Enter').length, 1);
+});
+
 test('paste rejects mediated and agy chats; mediated default input retains 202/409 semantics', async t => {
   const { post, events } = await fixture(t);
   for (const name of ['ck-mediated', 'ck-agy']) {

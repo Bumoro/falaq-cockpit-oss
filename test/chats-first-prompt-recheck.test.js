@@ -55,6 +55,7 @@ fi
 if [ "$1" = capture-pane ]; then
   if [ -f '${dir}/enters' ]; then
     e=$(cat '${dir}/enters'); n=$(cat '${dir}/entered-count')
+    ${options.slowCapture ? 'sleep 0.4' : ''}
     if [ "$e" -gt ${afterEnter.length} ]; then e=${afterEnter.length}; fi
     if [ -f '${dir}/entered-'"$e-$((n + 1))" ]; then printf '%s' "$((n + 1))" > '${dir}/entered-count'; fi
     if grep -qx '__CAPTURE_FAIL__' '${dir}/entered-'"$e-$n"; then exit 1; fi
@@ -79,7 +80,10 @@ fi
   process.env.CK_CODEX_LAUNCH_ROOT = path.join(dir, 'launches');
   delete require.cache[require.resolve('../chats')];
   const chats = require('../chats');
+  // The production settle timer is unref'd, so an isolated Node test can exit mid-chat.
+  const deadline = setTimeout(() => assert.fail('chat did not settle'), 90000);
   t.after(async () => {
+    clearTimeout(deadline);
     for (const row of chats.loadChatsStrict()) chats.clearPromptState(row.name);
     // A cancelled recheck must finish its already scheduled sleep before another
     // test changes the environment or removes its state directory.
@@ -443,6 +447,21 @@ test('first prompt confirmation: malformed, wrong-chat, stale and zero-count hoo
     ['zero-count.json', JSON.stringify({ chatName: name, promptCount: 0, lastPromptAt: Date.now() })],
   ]) fs.writeFileSync(path.join(h.dir, 'sessions', file), value);
   assertConfirmation(h, await h.result, 1, 'unconfirmed');
+});
+
+test('first prompt confirmation: a slow final capture can still prove the exact draft is stuck', async t => {
+  const h = harness(t, [auto], 'claude', stuckPrompt, stuck, [[stuck]], { slowCapture: true });
+  const now = Date.now.bind(Date);
+  let beforeEnter, sampled = false;
+  const clock = t.mock.method(Date, 'now', () => {
+    if (!fs.existsSync(path.join(h.dir, 'entered-count'))) return beforeEnter = now();
+    const elapsed = sampled ? 12001 : 11725;
+    sampled = true;
+    return beforeEnter + elapsed;
+  });
+  let chat;
+  try { chat = await h.result; } finally { clock.mock.restore(); }
+  assertConfirmation(h, chat, 1, 'undelivered');
 });
 
 test('first prompt confirmation: one millisecond remaining preserves the latest capture', async t => {

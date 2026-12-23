@@ -262,6 +262,17 @@ function screenMenuSafe(lines, menu) {
   return true;
 }
 
+function claudeFolderTrustSelection(lines) {
+  const rows = lines.map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  const [rule, heading, folder, warning, no, yes, footer] = rows;
+  if (rows.length !== 7 || !/^[─━]{8,}$/.test(rule) || heading !== 'Trust this folder?' ||
+      !/^\/\S/.test(folder) || warning !== 'Files here can run code without asking. Learn more' ||
+      footer !== 'enter to confirm · esc to cancel') return null;
+  if (no === '❯ No, exit' && yes === 'Yes, I trust this folder') return 'no';
+  if (no === 'No, exit' && yes === '❯ Yes, I trust this folder') return 'yes';
+  return null;
+}
+
 // Structural dialog evidence for readiness guards. Keep this separate from
 // answerable option parsing: the unnumbered startup trust selector has no digit
 // keys, so parsePrompt must continue returning its existing response shape.
@@ -269,6 +280,7 @@ function hasDialogStructure(text, { replacesComposer = false } = {}) {
   const lines = normalizeBody(String(text || '')).split('\n');
   const trustStart = lines.findIndex(line => /^\s*(?:❯\s*)?No, exit\s*$/.test(line));
   if (trustStart >= 0 && /^\s*(?:❯\s*)?Yes, I trust this folder\s*$/.test(lines[trustStart + 1] || '')) {
+    if (claudeFolderTrustSelection(lines)) return true;
     const options = lines.slice(trustStart, trustStart + 2);
     const before = lines.slice(0, trustStart);
     const after = lines.slice(trustStart + 2).find(line => line.trim());
@@ -450,4 +462,4 @@ function projectedOptions(options) {
       ...(require('./readonly-classifier').persistentOption(label) ? { persistent: true } : {}) };
   });
 }
-module.exports = { parsePrompt, hasDialogStructure, promptId, canonicalRendering, projectedOptions, INPUT_KEYS, safeDialogTitle, normalizeBody, canonicalInput };
+module.exports = { parsePrompt, hasDialogStructure, claudeFolderTrustSelection, promptId, canonicalRendering, projectedOptions, INPUT_KEYS, safeDialogTitle, normalizeBody, canonicalInput };

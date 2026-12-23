@@ -499,8 +499,9 @@ function sendInput(name, text, { beforeEnter, onDraftRefusal, provider, queued =
   if (beforeEnter) {
     provider ??= loadChats().find(chat => chat.name === name && !chat.closed)?.provider;
     // Without paste delimiters Codex can absorb the following Enter as a newline.
-    const value = provider === 'codex' ? clean.replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
-    if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed: provider === 'codex', allowDraft: queued, deferSubmitRecording });
+    const bracketed = provider === 'codex' || provider === 'agy';
+    const value = bracketed ? clean.replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
+    if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed, allowDraft: queued && provider !== 'agy', deferSubmitRecording });
     return;
   }
   tmux(['send-keys', '-t', '=' + name + ':0', '-l', clean]);
@@ -568,7 +569,8 @@ function inputLines(pane) {
   });
 }
 function inputDraft(pane, provider) {
-  const { segment } = require('./pane-segments');
+  const { segment, agyDraft } = require('./pane-segments');
+  if (provider === 'agy') return agyDraft(pane) ?? '[unparseable input]';
   const { composer } = segment(pane, provider);
   if (!composer) return '[unparseable input]';
   const prefix = /^\s*[❯›]\s?/;
@@ -621,7 +623,7 @@ function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bra
     tmux(['paste-buffer', '-d', ...(bracketed ? ['-p'] : []), '-b', buffer, '-t', '=' + name + ':0']);
     loaded = false; // -d removes the buffer once pasted.
     if (!submit) return;
-    guardedEnter(name, () => beforeEnter(provider === 'codex' && !allowDraft ? value : undefined));
+    guardedEnter(name, () => beforeEnter((provider === 'codex' || provider === 'agy') && !allowDraft ? value : undefined));
     if (!deferSubmitRecording) recordFirstPromptSent(name);
   } finally {
     // A failed paste must not leave prompt text in the tmux server either.
@@ -1306,8 +1308,8 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
         };
         // Slow/failed captures are absence of evidence, not failed delivery.
         // Async captures keep the server responsive throughout the hook lag window.
-        const captureSubmission = timeout => new Promise(resolve => execFile(binAtLaunch,
-          ['capture-pane', '-p', '-e', '-t', '=' + name + ':0'], { encoding: 'utf8', timeout, maxBuffer: 8 * 1024 * 1024 },
+        const captureSubmission = () => new Promise(resolve => execFile(binAtLaunch,
+          ['capture-pane', '-p', '-e', '-t', '=' + name + ':0'], { encoding: 'utf8', timeout: 1000, maxBuffer: 8 * 1024 * 1024 },
           (error, stdout) => resolve(error ? null : stdout)));
         const submissionState = pane => {
           const parts = require('./pane-segments').segment(pane, provider);
@@ -1345,8 +1347,7 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
             if (finished) return null;
             if (observeHook()) return { submitted: true };
             const remaining = deadline - Date.now();
-            // A capture from the final polling interval is already fresh. Avoid
-            // replacing it with a millisecond timeout as the window closes.
+            // A capture from the final polling interval is already fresh.
             if (latest && remaining < 250) {
               if (remaining > 0) {
                 await new Promise(resolve => setTimeout(resolve, remaining));
@@ -1354,7 +1355,8 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
               }
               return observeHook() ? { submitted: true } : latest;
             }
-            const pane = await captureSubmission(Math.max(1, Math.min(1000, remaining)));
+            // The deadline stops retries. Cutting a read short can hide an unsent draft.
+            const pane = await captureSubmission();
             if (finished) return null;
             const state = pane === null ? null : submissionState(pane);
             if (observeHook()) return { submitted: true };
@@ -1600,10 +1602,15 @@ function startupDialogAction(text, profile, provider) {
   const plain = stripAnsi(text);
   // Never confirm an update offer: accepting it can replace the CLI and exit mid-launch.
   if (/Update available|Update now|npm install -g @openai\/codex/i.test(plain)) return null;
-  // Codex's trust dialog puts Quit directly below the accept option. Confirm only a visible
-  // accept cursor; an unknown or decline selection must never receive a blind Enter.
   if (/\bTrust this folder\?/i.test(plain)) {
-    const selected = plain.split('\n').filter(row => /^\s*[›❯>]\s*\d+\./.test(row));
+    const lines = plain.split('\n');
+    if (provider === 'claude') {
+      const choice = require('./prompt-reader').claudeFolderTrustSelection(lines);
+      return choice === 'no' ? 'trust-down' : choice === 'yes' ? 'trust-enter' : null;
+    }
+    if (provider && provider !== 'codex') return null;
+    // Codex puts Quit directly below the accept option.
+    const selected = lines.filter(row => /^\s*[›❯>]\s*\d+\./.test(row));
     return selected.length === 1 && /^\s*[›❯>]\s*1\.\s*Trust and continue\s*$/i.test(selected[0]) ? 'trust-enter' : null;
   }
   // Codex hook review: pick "Continue without trusting", never grant hook trust on the user's behalf.
@@ -1615,7 +1622,7 @@ function startupDialogAction(text, profile, provider) {
   if (/allow external imports|disable external imports/i.test(text)) {
     return profile === 'dev' ? 'enter' : 'key-2';
   }
-  if (/trust the files|Yes, proceed|Do you trust|trust this folder|Is this a project you|I trust this folder|Quick safety check/i.test(text)) {
+  if (/trust the files|Yes, proceed|Do you trust|Is this a project you|Quick safety check/i.test(plain)) {
     // Claude 2.1.259 re-ordered the options ("❯ No, exit" above "Yes, I trust this folder") and
     // defaults the cursor to No. Enter there exits the CLI. Step down first ('trust-down'); once the
     // cursor row is the accept option, Enter accepts ('trust-enter', rate-limited re-send).
