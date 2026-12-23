@@ -10,6 +10,7 @@ REPO="$(cd "$(dirname "$0")" && pwd)"
 # Never let a dispatch shell's live state or E2E controls leak into fixtures.
 # Individual tests provide their own state directory and explicit test overrides.
 unset COCKPIT_DIR CK_LAUNCHD CK_CHAT CK_TEST_MODE CK_TEST_CLOCK_FILE CK_TEST_PEER_DEBOUNCE_MS
+unset CK_MIRROR_DIR CK_NODE_PATH CK_SETTINGS_FILE CK_REPO AGENT_DASHBOARD_PORT
 
 # Single-suite lock: two concurrent suites double the server/ccusage load and the port sweep below would
 # kill the other suite's servers. A kernel flock (not a mkdir/pid file): the OS drops it when its holder

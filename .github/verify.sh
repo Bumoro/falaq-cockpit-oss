@@ -13,6 +13,7 @@ export CKV_CODEX="$tools/node_modules/.bin/codex"
 "$CKV_CODEX" --version
 chmod +x .claude/skills/verify-cockpit/scripts/ckv
 fail=0
+CK_NODE_PATH="$tools/missing" CK_SETTINGS_FILE="$tools/unused" CK_MIRROR_DIR="$tools/unused" CK_REPO="$tools/unused" AGENT_DASHBOARD_PORT=1 bash run-tests.sh test/install-hooks.test.js || fail=1
 python3 .github/retry.py || fail=1
 python3 .github/probe.py 35 || fail=1
 bash run-tests.sh '--test-name-pattern=slow.final.capture|one.millisecond.remaining|final.captures.failing|retry.guard.*replaces|real.stuck.pane.forever|banner.prose.matching|permanently.ignored.Enter' test/chats-codex-first-enter.test.js test/chats-first-prompt-recheck.test.js || fail=1
