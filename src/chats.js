@@ -1308,8 +1308,8 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
         };
         // Slow/failed captures are absence of evidence, not failed delivery.
         // Async captures keep the server responsive throughout the hook lag window.
-        const captureSubmission = timeout => new Promise(resolve => execFile(binAtLaunch,
-          ['capture-pane', '-p', '-e', '-t', '=' + name + ':0'], { encoding: 'utf8', timeout, maxBuffer: 8 * 1024 * 1024 },
+        const captureSubmission = () => new Promise(resolve => execFile(binAtLaunch,
+          ['capture-pane', '-p', '-e', '-t', '=' + name + ':0'], { encoding: 'utf8', timeout: 1000, maxBuffer: 8 * 1024 * 1024 },
           (error, stdout) => resolve(error ? null : stdout)));
         const submissionState = pane => {
           const parts = require('./pane-segments').segment(pane, provider);
@@ -1347,8 +1347,7 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
             if (finished) return null;
             if (observeHook()) return { submitted: true };
             const remaining = deadline - Date.now();
-            // A capture from the final polling interval is already fresh. Avoid
-            // replacing it with a millisecond timeout as the window closes.
+            // A capture from the final polling interval is already fresh.
             if (latest && remaining < 250) {
               if (remaining > 0) {
                 await new Promise(resolve => setTimeout(resolve, remaining));
@@ -1356,7 +1355,8 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
               }
               return observeHook() ? { submitted: true } : latest;
             }
-            const pane = await captureSubmission(Math.max(1, Math.min(1000, remaining)));
+            // The deadline stops retries. Cutting a read short can hide an unsent draft.
+            const pane = await captureSubmission();
             if (finished) return null;
             const state = pane === null ? null : submissionState(pane);
             if (observeHook()) return { submitted: true };
