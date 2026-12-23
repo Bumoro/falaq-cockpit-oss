@@ -712,7 +712,7 @@ async function chatInputAction(name, body, actor) {
     const live = () => { refuseWhileAnswering(name); if (actor.deadline != null && !(Date.now() <= actor.deadline)) throw Object.assign(new Error('request expired'), { status: 409, conflict: { error: 'request expired' } }); };
     const check = expectedDraft => { live(); requireInputReady(name, inputActor, body.queue, recovery, expectedDraft); live(); };
     check();
-    const beforeEnter = () => check(inputActor === 'ui' && chat?.provider === 'codex' ? line : undefined);
+    const beforeEnter = value => check(value);
     if (body.checkOnly === true) return actionResult(200, { ok: true });
     let panel = null;
     if (command) panel = await chatsMod.sendCommand(name, line, { beforeEnter, provider: 'claude', settle: () => settleAfterCommand(name) });
@@ -3644,10 +3644,7 @@ function startBackgroundWork() {
     try {
       const config = readUpdateConfig();
       if (!config.check) return;
-      const state = await updater.check();
-      if (config.auto && state && state.behind > 0 && !state.dirty && !state.aheadOrDiverged && !state.blocked && !state.error) {
-        await updater.applyUpdate();
-      }
+      await updater.check({ auto: config.auto });
     } catch (e) {}
   }
   setTimeout(runUpdateCheck, 60 * 1000).unref();

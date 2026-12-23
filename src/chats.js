@@ -455,7 +455,8 @@ function chatChildEnv() {
 }
 function scrubbedCommand(command) {
   const processLimit = process.platform === 'darwin' || process.platform === 'linux'
-    ? 'ck_nproc=$(ulimit -Su) || exit 1; if [ "$ck_nproc" = unlimited ] || [ "$ck_nproc" -gt 1536 ]; then ulimit -Su 1536 || exit 1; fi; '
+    ? 'ck_flag=-Su; ck_nproc=$(ulimit -Su 2>/dev/null) || { ck_flag=-Sp; ck_nproc=$(ulimit -Sp) || exit 1; }; ' +
+      'if [ "$ck_nproc" = unlimited ] || [ "$ck_nproc" -gt 1536 ]; then ulimit "$ck_flag" 1536 || exit 1; fi; '
     : '';
   return 'unset CK_LAUNCHD; unset RIPGREP_CONFIG_PATH GREP_OPTIONS BASH_ENV ENV CLAUDE_CODE_SHELL_PREFIX CLAUDE_CODE_SHELL ZDOTDIR DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH; ' + processLimit + command;
 }
@@ -498,7 +499,7 @@ function sendInput(name, text, { beforeEnter, onDraftRefusal, provider, queued =
   if (beforeEnter) {
     provider ??= loadChats().find(chat => chat.name === name && !chat.closed)?.provider;
     // Without paste delimiters Codex can absorb the following Enter as a newline.
-    const value = provider === 'codex' ? clean.replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
+    const value = provider === 'codex' ? clean.replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
     if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed: provider === 'codex', allowDraft: queued, deferSubmitRecording });
     return;
   }
@@ -620,7 +621,7 @@ function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bra
     tmux(['paste-buffer', '-d', ...(bracketed ? ['-p'] : []), '-b', buffer, '-t', '=' + name + ':0']);
     loaded = false; // -d removes the buffer once pasted.
     if (!submit) return;
-    guardedEnter(name, beforeEnter);
+    guardedEnter(name, () => beforeEnter(provider === 'codex' && !allowDraft ? value : undefined));
     if (!deferSubmitRecording) recordFirstPromptSent(name);
   } finally {
     // A failed paste must not leave prompt text in the tmux server either.
@@ -1312,7 +1313,9 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
           const composer = normalize(parts.composer?.text || '');
           // The empty pre-paste guard establishes ownership only of paste #1.
           // Never adopt a later placeholder, which may belong to the operator.
-          const exact = !!parts.composer && (pasted
+          const exact = provider === 'codex'
+            ? require('./input-policy').codexDraftMatches(parts.composer?.text, pasted ? prompt : prompt.replace(/\t/g, ' '))
+            : !!parts.composer && (pasted
             ? /^\[Pasted text #1(?:\s[^\]]*)?\]$/.test(composer)
             : composer === expected);
           const activity = [...parts.status, ...parts.footer].map(normalize).some(row =>
@@ -1330,7 +1333,8 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
           retryForbidden ||= echoes > 0 || !!parts.dialog || (!!parts.composer && !!draft && !exact);
           const idle = provider === 'codex' ? require('./input-policy').codexIdleFooter(pane) : require('./input-policy').idleFooter(pane);
           const startup = provider === 'codex' && !idle && exact && !submissionObserved && !retryForbidden && codexLaunchDraft(parts, chat);
-          return { exact, startup, retryable: exact && (idle || startup) && !parts.dialog && !retryForbidden };
+          const opaque = provider === 'codex' && /^\[Pasted Content \d+ chars\]$/.test(composer);
+          return { exact, startup, retryable: exact && !opaque && (idle || startup) && !parts.dialog && !retryForbidden };
         };
         const confirmSubmission = async () => {
           const deadline = enterAt + confirmMs;
@@ -1403,7 +1407,7 @@ function settleChat({ name, chat, profile, provider, firstPrompt, cb }) {
             // All guarded launches share this path (UI, resume/autowrap, ultracode
             // and approval/peer queue). Preserve newlines and up to 32 KB;
             // never flatten or truncate the first prompt through sendInput.
-            const guard = { beforeEnter, provider, deferSubmitRecording: true, onDraftRefusal: pane => refuseFirstPrompt('draft present', pane, 'buffer-before-paste') };
+            const guard = { beforeEnter: () => beforeEnter(), provider, deferSubmitRecording: true, onDraftRefusal: pane => refuseFirstPrompt('draft present', pane, 'buffer-before-paste') };
             if (pasted) pasteInput(name, prompt, guard);
             else sendInput(name, prompt, guard);
             // No Enter was sent (the input path returned early, e.g. the text was empty

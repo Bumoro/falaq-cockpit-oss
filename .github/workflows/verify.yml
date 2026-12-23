@@ -27,7 +27,7 @@ jobs:
           distribution: Debian-13
           wsl-version: 2
           use-cache: false
-          additional-packages: nodejs git tmux zsh python3 procps curl perl
+          additional-packages: nodejs npm git tmux zsh python3 procps curl perl
       - run: wsl -l -v
       - shell: wsl-bash {0}
         run: |
@@ -35,4 +35,4 @@ jobs:
           grep -i 'wsl2' /proc/version
           useradd -m -s /bin/bash cockpit
           tar --exclude=.git -cf - . | runuser -u cockpit -- tar -xf - -C /home/cockpit
-          runuser -u cockpit -- bash -c 'cd "$HOME"; chmod +x run-tests.sh bin/ck; bash .github/verify.sh'
+          runuser -u cockpit -- bash -c 'cd "$HOME"; chmod +x run-tests.sh bin/ck .claude/skills/verify-cockpit/scripts/ckv; bash .github/verify.sh'

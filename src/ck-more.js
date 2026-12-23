@@ -91,10 +91,15 @@ globalThis.CkMore = (() => {
     let action = button('data-more="update-check"', 'Check now');
     if (disabled) { status = 'Update checks are turned off'; action = ''; }
     else if (u.status === 'started') { status = 'Updating…'; action = ''; }
-    else if (u.blocked || u.error) status = blocked[u.blocked] || 'Update check blocked';
+    else if (u.status === 'no-repo') status = blocked['no-repo'];
+    else if (u.dirty) status = blocked['dirty-tree'];
+    else if (u.blocked || u.error && u.status !== 'failed') status = blocked[u.blocked] || 'Update check blocked';
     else if (behind && !u.dirty && !u.aheadOrDiverged) {
       status = 'A new version is available';
       action = button('data-more="update-apply"', 'Update now', ' primary');
+    } else if (u.status === 'failed' || u.lastUpdate?.status === 'failed') {
+      status = 'Installation failed';
+      if (!u.aheadOrDiverged && !u.error) action = button('data-more="update-apply"', 'Retry', ' primary');
     }
     return rows([lr('Version', esc(status) + (u.checkedAt ? ' · checked ' + since(u.checkedAt) : ''), action),
       lr('Update by itself', disabled ? 'Unavailable while update checks are off' : 'Installs new versions when they are ready', disabled ? '' : toggle('update-auto', u.autoEnabled, 'Update by itself')),

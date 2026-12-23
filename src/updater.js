@@ -151,7 +151,7 @@ class Updater {
   readState() {
     const state = readStateFile(this.file);
     const result = readStateFile(path.join(this.stateDir, 'update-deploy-result.json'));
-    return state.updateStartedAt !== undefined && state.updateStartedAt === result.updateStartedAt && (!result.deployPending || state.status === 'started') ? { ...state, ...result } : state;
+    return state.updateStartedAt !== undefined && state.updateStartedAt === result.updateStartedAt && state.status === 'started' ? { ...state, ...result } : state;
   }
   getState() { return this.readState(); }
 
@@ -232,13 +232,15 @@ class Updater {
     return prior.lastUpdate;
   }
 
-  check() {
+  check({ auto = this.auto } = {}) {
     return this._serialize(async () => {
       const repo = this._repo();
       if (!repo) return this._write({ status: 'no-repo' });
       try {
         const inspected = await this._inspect(repo, true);
         const prior = this.readState();
+        delete prior.error;
+        delete prior.blocked;
         const decision = decideUpdate(inspected);
         const lastUpdate = this._reconcile(prior, inspected.current);
         const stillStarted = prior.status === 'started' && lastUpdate === prior.lastUpdate;
@@ -257,7 +259,10 @@ class Updater {
           ffPossible: decision.ffPossible,
           ...(decision.blocked ? { blocked: decision.blocked } : {}),
         });
-        return this.auto && decision.canApply ? this._applyUpdate(repo) : state;
+        // A retry deploys HEAD to itself. Don't loop if that restart also fails.
+        const retry = lastUpdate?.status === 'failed' && lastUpdate.from !== lastUpdate.to &&
+          lastUpdate.to === inspected.current && inspected.current === inspected.latest && !decision.dirty;
+        return auto && !stillStarted && (decision.canApply || retry) ? this._applyUpdate(repo) : state;
       } catch (e) {
         const prior = this.readState();
         return this._write({ ...prior, checkedAt: this.now(), status: ['started', 'failed'].includes(prior.status) ? prior.status : 'error',
@@ -296,12 +301,14 @@ class Updater {
       if (!decision.canApply) {
         const blocked = decision.blocked || 'up-to-date';
         // repo already pulled but the detached deploy died → allow a redeploy retry
-        if (blocked === 'up-to-date' && !decision.dirty && prior.lastUpdate && prior.lastUpdate.status === 'failed') {
+        if (blocked === 'up-to-date' && !decision.dirty && prior.lastUpdate?.status === 'failed' &&
+            prior.lastUpdate.to === inspected.current && inspected.current === inspected.latest) {
           const started = this._write({
             ...prior, status: 'started', updateStartedAt: Math.max(this.now(), (Number(prior.updateStartedAt) || 0) + 1), deployPending: true,
-            error: undefined, exitCode: undefined, supervisorPid: undefined,
+            blocked: undefined, error: undefined, exitCode: undefined, supervisorPid: undefined,
             from: inspected.current, to: inspected.current,
           });
+          if (await this._git(repo, ['status', '--porcelain'])) throw new Error('working tree changed before retry');
           await this.spawnDeploy(repo, this.stateDir);
           return started;
         }

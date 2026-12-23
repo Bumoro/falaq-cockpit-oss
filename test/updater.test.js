@@ -417,3 +417,43 @@ test('apply deploys exactly the inspected sha even when origin moves before the 
   assert.equal(state.to, A);
   assert.equal(git(repo, 'rev-parse', 'HEAD'), A, 'the tree ends at the inspected sha, not the newer origin head');
 });
+
+test('a successful fetch clears a stale error and block after a failed deployment', async t => {
+  const f = fixture(t);
+  const launches = [];
+  const u = new Updater({ ...f, auto: false, spawnDeploy: repo => launches.push(repo) });
+  writeStateFile(u.file, { status: 'failed', blocked: 'dirty-tree', lastUpdate: {status:'failed', to:'old'} });
+  f.values['fetch --quiet origin'] = new Error('offline');
+  assert.equal((await u.check()).error, 'offline');
+  f.values['fetch --quiet origin'] = '';
+  const state = await u.check();
+  assert.equal(state.error, undefined);
+  assert.equal(state.blocked, undefined);
+  assert.equal(state.lastUpdate.status, 'failed');
+  assert.equal((await u.check({auto:true})).status, 'started');
+  assert.deepEqual(launches, [f.repo]);
+});
+
+test('scheduled check retries a failed deployment once only on the clean matching commit', async t => {
+  const f = fixture(t, { 'rev-parse HEAD': 'new', 'rev-parse origin/main': 'new', 'rev-list --count HEAD..origin/main': '0' });
+  const launches = [];
+  const u = new Updater({ ...f, auto: false, spawnDeploy: repo => launches.push(repo) });
+  const failure = {status: 'failed', lastUpdate: {status:'failed',from:'old',to:'new'}};
+  writeStateFile(u.file, failure);
+  await u.check();
+  f.values['status --porcelain'] = ' M work';
+  await u.check({auto:true});
+  f.values['status --porcelain'] = '';
+  writeStateFile(u.file, {...failure, lastUpdate:{...failure.lastUpdate, to:'different'}});
+  await u.check({auto:true});
+  assert.deepEqual(launches, []);
+  writeStateFile(u.file, failure);
+  const started = await u.check({auto:true});
+  assert.equal(started.status,'started');
+  assert.deepEqual(launches,[f.repo]);
+  writeStateFile(u.file, {...started, ...failure, lastUpdate:{status:'failed', from:'new', to:'new'}, deployPending:false});
+  await u.check({auto:true});
+  assert.deepEqual(launches,[f.repo]);
+  assert.equal((await u.applyUpdate()).status,'started');
+  assert.deepEqual(launches,[f.repo,f.repo]);
+});

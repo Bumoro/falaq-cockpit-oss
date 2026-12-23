@@ -566,13 +566,14 @@ function showUpdatedToast(state){
 function renderUpdate(state){
   updateState=state||{};showUpdatedToast(updateState);
   const count=behindCount(updateState),updating=updateState.status==='started'||updateApplying,
-    available=count>0&&!updateState.aheadOrDiverged&&!updateState.dirty&&!updateState.blocked&&updateState.checkEnabled!==false&&!updating&&!updateChecking,
+    failed=updateState.status==='failed'||updateState.lastUpdate?.status==='failed',
+    available=count>0&&!updateState.error&&!updateState.aheadOrDiverged&&!updateState.dirty&&!updateState.blocked&&updateState.checkEnabled!==false&&!updating&&!updateChecking,
     pill=document.getElementById('updatePill'),line=document.getElementById('updateLine'),status=document.getElementById('updateStatus'),
-    reason=updateState.checkEnabled===false?'updates-disabled':updateState.blocked||(
+    reason=updateState.checkEnabled===false?'updates-disabled':updateState.dirty?'dirty-tree':updateState.blocked||(
       updateState.status==='no-repo'?'no-repo':updateState.status==='error'?(updateState.error||'update check failed'):updateState.error||''),
     checked=updateState.checkedAt?ago(updateState.checkedAt):'never',sha=shortSha(updateState.current),
-    plainStatus=updateChecking?'Checking…':updating?'Updating…':reason?updateBlockedReason(reason):available?'Update available':'Up to date',
-    devStatus=updateChecking?'Checking…':updating?'Updating…':reason?`Blocked — ${String(reason)}`:count>0?`${count} commit${count===1?'':'s'} behind`:'Up to date';
+    plainStatus=updateChecking?'Checking…':updating?'Updating…':reason?updateBlockedReason(reason):available?'Update available':failed?'Installation failed':'Up to date',
+    devStatus=updateChecking?'Checking…':updating?'Updating…':reason?`Blocked — ${String(reason)}`:count>0?`${count} commit${count===1?'':'s'} behind`:failed?'Installation failed':'Up to date';
   pill.classList.toggle('show',available);pill.textContent=document.documentElement.classList.contains('dev')?`Update · ${count} behind`:'Update available';
   status.innerHTML=`<span class="update-copy"><b>Updates · <span class="nondev-only">${esc(plainStatus)}</span><span class="dev-only">${esc(devStatus)}</span></b><span class="update-meta"><span class="nondev-only">Last checked ${esc(checked)}</span><span class="dev-only">Current ${esc(sha||'—')} · checked ${esc(checked)}</span></span></span><span class="update-controls"><label class="update-auto"><input type="checkbox" data-action="update-auto" ${updateState.checkEnabled===false?'disabled':updateState.autoEnabled?'checked':''}> Auto-update</label><button data-action="check-update" ${updateChecking||updating||updateState.checkEnabled===false?'disabled':''}>${updateChecking?'Checking…':'Check now'}</button></span>`;
   if(updating){
@@ -580,7 +581,7 @@ function renderUpdate(state){
   }else if(available){
     const technical=`Update available — ${count} commit${count===1?'':'s'} behind`;
     line.className='update-line show';line.innerHTML=`<span class="update-copy"><b class="nondev-only">A new cockpit version is available</b><b class="dev-only">${esc(technical)}</b></span><button data-action="apply-update">Update now</button>`;
-  }else if(updateState.lastUpdate&&updateState.lastUpdate.status==='failed'){
+  }else if(failed&&!reason&&!updateChecking&&!updateState.aheadOrDiverged){
     line.className='update-line show';line.innerHTML=`<span class="update-copy"><b class="nondev-only">The last update didn't finish — ask your teammate to run the deploy.</b><b class="dev-only">Update pulled but deploy didn't restart — run ./deploy.sh from the repo, or click retry.</b></span><button data-action="apply-update">Retry</button>`;
   }else if((updateState.blocked||updateState.error)&&document.documentElement.classList.contains('dev')){
     line.className='update-line show dev-only';line.innerHTML=`<span class="update-copy"><b>Update check blocked</b> — ${esc(updateState.blocked||updateState.error)}</span>`;

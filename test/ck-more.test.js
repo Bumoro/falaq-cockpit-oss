@@ -99,3 +99,18 @@ test('a disabled check cannot advertise automatic updates or a stale release', a
   assert.match(html, /Update checks are turned off/);
   assert.doesNotMatch(html, /data-more="update-(auto|check|apply)"/);
 });
+
+test('missing checkout and failed deployments never look current', async () => {
+  for (const [update, expected, retry] of [
+    [{status:'no-repo'}, /No update checkout/, false],
+    [{status:'failed', checkedAt:1, behind:0, lastUpdate:{status:'failed'}}, /failed/i, true],
+    [{status:'failed', checkedAt:1, dirty:true}, /Local changes/, false],
+  ]) {
+    const page = ckPage({ respond: url => url === '/api/update' ? update : local[url] || {} });
+    await page.ctx.CkMore.load();
+    const html = page.ctx.CkMore.html(ctx);
+    assert.match(html, expected);
+    assert.doesNotMatch(html, /Up to date/);
+    assert.equal(html.includes('data-more="update-apply"'), retry);
+  }
+});
