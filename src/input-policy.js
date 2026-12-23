@@ -125,8 +125,9 @@ function checkInput({ actor, queue, expectedDraft, pending, state, pane, provide
   if (provider === 'agy') {
     const draft = agyDraft(pane);
     if (draft && !expectedDraft) return { error: 'draft present' };
-    const ready = actor === 'ui' && !settling && (state == null || state === 'idle') &&
-      (expectedDraft ? draft && wrappedDraftMatches(draft, expectedDraft) : draft === '');
+    const idle = actor === 'ui' && !settling && (state == null || state === 'idle');
+    if (idle && expectedDraft && draft === '') return { error: 'busy', state, detail: 'awaiting paste' };
+    const ready = idle && (expectedDraft ? draft && wrappedDraftMatches(draft, expectedDraft) : draft === '');
     return ready ? null : { error: 'busy', state, detail: 'not queueable' };
   }
   // Compatibility with upstream PR #7:

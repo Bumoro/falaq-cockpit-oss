@@ -501,7 +501,17 @@ function sendInput(name, text, { beforeEnter, onDraftRefusal, provider, queued =
     // Without paste delimiters Codex can absorb the following Enter as a newline.
     const bracketed = provider === 'codex' || provider === 'agy';
     const value = bracketed ? clean.replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '') : clean;
-    if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed, allowDraft: queued && provider !== 'agy', deferSubmitRecording });
+    if (value && provider === 'agy') return withTypingLock(name, async () => {
+      beforeEnter();
+      bufferedInput(name, value, { onDraftRefusal, provider, bracketed, submit: false });
+      // AGY can still show its empty prompt after tmux has pasted. Only retry that read.
+      const deadline = Date.now() + 1000;
+      while (!guardedEnter(name, () => beforeEnter(value), tmux, Date.now() < deadline)) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      if (!deferSubmitRecording) recordFirstPromptSent(name);
+    });
+    if (value) bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bracketed, allowDraft: queued, deferSubmitRecording });
     return;
   }
   tmux(['send-keys', '-t', '=' + name + ':0', '-l', clean]);
@@ -623,7 +633,7 @@ function bufferedInput(name, value, { beforeEnter, onDraftRefusal, provider, bra
     tmux(['paste-buffer', '-d', ...(bracketed ? ['-p'] : []), '-b', buffer, '-t', '=' + name + ':0']);
     loaded = false; // -d removes the buffer once pasted.
     if (!submit) return;
-    guardedEnter(name, () => beforeEnter((provider === 'codex' || provider === 'agy') && !allowDraft ? value : undefined));
+    guardedEnter(name, () => beforeEnter(provider === 'codex' && !allowDraft ? value : undefined));
     if (!deferSubmitRecording) recordFirstPromptSent(name);
   } finally {
     // A failed paste must not leave prompt text in the tmux server either.
@@ -638,13 +648,16 @@ const commandsTyping = new Set();
 function refuseWhileCommandTyping(name) {
   if (commandsTyping.has(name)) throw Object.assign(new Error('busy'), { status: 409, conflict: { error: 'busy', detail: 'command' } });
 }
+function withTypingLock(name, task) {
+  refuseWhileCommandTyping(name);
+  commandsTyping.add(name);
+  return chainTerm(name, task).finally(() => commandsTyping.delete(name));
+}
 // settle() runs before the lane and the command lock are released, so nothing else is typed while Claude redraws
 // (a /model or /add-dir panel opening after Enter); its result is sendCommand's.
 function sendCommand(name, text, { beforeEnter, provider, settle = async () => null }) {
   if (!NAME_RE.test(name)) return Promise.reject(new Error('bad name'));
-  refuseWhileCommandTyping(name);
-  commandsTyping.add(name);
-  return chainTerm(name, async () => {
+  return withTypingLock(name, async () => {
     // Keys ahead of it in the lane may have started a turn, or the request may have expired.
     beforeEnter();
     bufferedInput(name, String(text).replace(/\t/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, ''), { beforeEnter, provider, bracketed: false, submit: false });
@@ -653,12 +666,13 @@ function sendCommand(name, text, { beforeEnter, provider, settle = async () => n
     // No recordFirstPromptSent: a local command is no turn, so a chat that has had none stays ready for its first.
     guardedEnter(name, beforeEnter);
     return settle();
-  }).finally(() => commandsTyping.delete(name));
+  });
 }
 // Both the initial buffered submit and a first-prompt retry recheck immediately
 // before Enter. A guard can decline a retry when the latest capture has changed.
 function guardedEnter(name, beforeEnter, send = tmux, allowDecline = false, key = 'Enter') {
   try { if (beforeEnter() === false && allowDecline) return false; } catch (error) {
+    if (allowDecline && error.conflict?.detail === 'awaiting paste') return false;
     if (error.conflict) error.conflict = { ...error.conflict, detail: 'left in input box' };
     throw error;
   }

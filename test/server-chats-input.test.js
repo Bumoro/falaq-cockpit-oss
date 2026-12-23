@@ -26,6 +26,9 @@ if (args[0] === 'capture-pane' && fs.existsSync(${JSON.stringify(path.join(state
 if (args[0] === 'capture-pane') console.log(fs.existsSync(${JSON.stringify(path.join(state, 'pane'))}) ? fs.readFileSync(${JSON.stringify(path.join(state, 'pane'))}, 'utf8') : '──────\\n❯ \\n──────\\n? for shortcuts');
 if ((args[0] === 'paste-buffer' || (args[0] === 'send-keys' && args.includes('-l'))) && fs.existsSync(${JSON.stringify(path.join(state, 'after-paste'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-paste'))}, ${JSON.stringify(path.join(state, 'pane'))});
 if (args[0] === 'paste-buffer' && fs.existsSync(${JSON.stringify(path.join(state, 'fail-paste'))})) process.exit(1);
+const repaint = ${JSON.stringify(path.join(state, 'repaint'))};
+if (args[0] === 'paste-buffer' && fs.existsSync(repaint)) fs.renameSync(repaint, repaint + '.pending');
+if (args[0] === 'capture-pane' && fs.existsSync(repaint + '.pending')) fs.renameSync(repaint + '.pending', ${JSON.stringify(path.join(state, 'pane'))});
 if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && fs.existsSync(${JSON.stringify(path.join(state, 'after-enter'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-enter'))}, ${JSON.stringify(path.join(state, 'pane'))});
 if (args[0] === 'send-keys' && args.at(-1) === 'Escape' && fs.existsSync(${JSON.stringify(path.join(state, 'after-escape'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-escape'))}, ${JSON.stringify(path.join(state, 'pane'))});
 if (args[0] === 'send-keys' && args.at(-1) === 'Enter' && fs.existsSync(${JSON.stringify(path.join(state, 'after-enter-session'))})) fs.copyFileSync(${JSON.stringify(path.join(state, 'after-enter-session'))}, ${JSON.stringify(path.join(state, 'sessions', 'ck-input.json'))});
@@ -176,13 +179,19 @@ test('AGY follow-ups use the live composer without a Claude hook and recheck the
   assert.equal((await changed.json()).detail, 'left in input box');
   assert.equal(events().some(e => e.args.at(-1) === 'Enter'), false);
   pane(idle);
-  after(frame('next\n  message', ''));
+  after(idle);
+  fs.writeFileSync(path.join(state, 'repaint'), frame('next\n  message', ''));
   const sent = await input('next message', { queue: true });
   assert.equal(sent.status, 200);
   assert.equal((await sent.json()).queued, false);
   const calls = events();
   assert.deepEqual(calls.filter(e => e.args[0] === 'paste-buffer').map(e => e.args.includes('-p')), [true, true]);
   assert.equal(calls.filter(e => e.args.at(-1) === 'Enter').length, 1);
+  pane(idle);
+  const stale = await input('unpainted');
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).detail, 'left in input box');
+  assert.equal(events().filter(e => e.args.at(-1) === 'Enter').length, 1);
 });
 
 test('paste rejects mediated and agy chats; mediated default input retains 202/409 semantics', async t => {
