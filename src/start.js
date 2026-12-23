@@ -19,11 +19,16 @@ const PORT = parseInt(process.env.AGENT_DASHBOARD_PORT || '3847');
 const SERVER_FILE = path.join(DIR, 'server.js');
 const ERROR_LOG = path.join(DIR, 'error.log');
 const LAUNCHCTL = process.env.CK_LAUNCHCTL || 'launchctl';
+if (process.platform === 'win32') {
+  console.error('Cockpit requires a Unix shell and tmux. On Windows, run Cockpit inside WSL 2.');
+  process.exit(1);
+}
 const LAUNCHD_JOB = `gui/${process.getuid()}/com.falaq.cockpit`;
 
 // launchd must supervise the HTTP process itself: a detached hook child would leave KeepAlive
 // watching a launcher that already exited successfully. Preserve the usual hook path below.
 if (process.env.CK_LAUNCHD === '1') {
+  delete process.env.CK_LAUNCHD;
   require(SERVER_FILE);
   return;
 }
@@ -66,7 +71,8 @@ function launch() {
   } catch (e) {
     if (e.code === 'ETIMEDOUT') fail('launchctl print timed out; assuming job present, refusing detached server');
     // SSH sessions can have no gui domain at all (112). That also proves this GUI job absent.
-    const notFound = e.status === 112 || e.status === 113 || (e.status && /Could not find (?:service|job)\b/i.test(String(e.stderr || '')));
+    const notFound = (process.platform === 'linux' && !process.env.CK_LAUNCHCTL && e.code === 'ENOENT') ||
+      e.status === 112 || e.status === 113 || (e.status && /Could not find (?:service|job)\b/i.test(String(e.stderr || '')));
     if (!notFound) fail(`launchctl print failed; refusing detached server: ${e.message || e}`);
   }
   if (job !== undefined) {

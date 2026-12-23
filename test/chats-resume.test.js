@@ -134,6 +134,20 @@ if [ "$1" = "paste-buffer" ]; then printf 'pasted-text '; cat "${log}.buffer"; p
   assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /(?:send-keys .* -l |paste-buffer )/);
 });
 
+test('chat shells drop stale launchd state and bound descendant processes', { skip: !['darwin', 'linux'].includes(process.platform) }, async t => {
+  const { chats, dir, stub } = freshEnv([{ name: 'ck-old', transcriptPath: 'SID' }]);
+  t.after(() => { delete process.env.CK_TEST_CMD; fs.rmSync(dir, { recursive: true, force: true }); });
+  process.env.CK_TEST_CMD = 'printf "%s " "${CK_LAUNCHD-unset}"; ulimit -Su';
+  fs.writeFileSync(stub, fs.readFileSync(stub, 'utf8').replace('echo "$@"', `if [ "$1" = new-session ]; then
+    CK_LAUNCHD=1 ${process.platform === 'darwin' ? '/bin/zsh -f' : '/bin/bash'} -c "\${!#}" >> "${dir}/limits"
+    CK_LAUNCHD=1 /bin/bash -c "ulimit -Su 1024; \${!#}" >> "${dir}/limits"
+  fi`));
+  await new Promise((resolve, reject) => chats.resumeChat('ck-old', e => e ? reject(e) : resolve()));
+  await new Promise((resolve, reject) => chats.createChat({ title: 'bounded', cwd: os.homedir(), profile: 'dev', model: 'haiku', effort: 'low' }, e => e ? reject(e) : resolve()));
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'limits'), 'utf8').trim().split('\n'),
+    ['unset 1536', 'unset 1024', 'unset 1536', 'unset 1024']);
+});
+
 test('Cockpit create and resume scrub shell environment at launch without granting rg eligibility', async t => {
   const old = Object.fromEntries(['RIPGREP_CONFIG_PATH', 'GREP_OPTIONS', 'BASH_ENV', 'ENV', 'CLAUDE_CODE_SHELL_PREFIX', 'CLAUDE_CODE_SHELL', 'ZDOTDIR', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'SHELL'].map(key => [key, process.env[key]]));
   Object.assign(process.env, { RIPGREP_CONFIG_PATH: '/tmp/hostile-rg-config', GREP_OPTIONS: '--pre=/bin/echo', BASH_ENV: '/tmp/ck-nonexistent-bash-env', ENV: '/tmp/ck-nonexistent-env', CLAUDE_CODE_SHELL_PREFIX: '/tmp/ck-nonexistent-test', CLAUDE_CODE_SHELL: '/tmp/ck-nonexistent-test', ZDOTDIR: '/tmp/ck-nonexistent-test', DYLD_INSERT_LIBRARIES: '/tmp/ck-nonexistent-test', DYLD_LIBRARY_PATH: '/tmp/ck-nonexistent-test', SHELL: '/bin/zsh' });

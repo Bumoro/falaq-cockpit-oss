@@ -443,7 +443,10 @@ function chatChildEnv() {
   return env;
 }
 function scrubbedCommand(command) {
-  return 'unset RIPGREP_CONFIG_PATH GREP_OPTIONS BASH_ENV ENV CLAUDE_CODE_SHELL_PREFIX CLAUDE_CODE_SHELL ZDOTDIR DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH; ' + command;
+  const processLimit = process.platform === 'darwin' || process.platform === 'linux'
+    ? 'ck_nproc=$(ulimit -Su) || exit 1; if [ "$ck_nproc" = unlimited ] || [ "$ck_nproc" -gt 1536 ]; then ulimit -Su 1536 || exit 1; fi; '
+    : '';
+  return 'unset CK_LAUNCHD; unset RIPGREP_CONFIG_PATH GREP_OPTIONS BASH_ENV ENV CLAUDE_CODE_SHELL_PREFIX CLAUDE_CODE_SHELL ZDOTDIR DYLD_INSERT_LIBRARIES DYLD_LIBRARY_PATH; ' + processLimit + command;
 }
 function inputScreen(name, { joined = false } = {}) {
   try { return screen(name, 200, { timeout: INPUT_SCREEN_TIMEOUT_MS, joined }); }

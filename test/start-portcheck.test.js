@@ -49,6 +49,16 @@ function tempMirror(serverSource) {
   return dir;
 }
 
+test('launchd starts the server without passing its role to session hooks', t => {
+  const dir = tempMirror("console.log(process.env.CK_LAUNCHD || 'hook')");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, [path.join(dir, 'start.js')], {
+    env: { ...process.env, CK_LAUNCHD: '1' }, encoding: 'utf8', timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'hook');
+});
+
 test('start.js does NOT spawn a duplicate when the port is already served', async () => {
   const PORT = String(await freePort());
   const seed = spawn('node', [SERVER], { env: { ...process.env, AGENT_DASHBOARD_PORT: PORT }, stdio: 'ignore' });
@@ -78,6 +88,16 @@ test('start.js spawns exactly one server when the port is free', async () => {
   }
 });
 
+test('native Windows startup directs users to WSL before probing launchd', () => {
+  const result = spawnSync(process.execPath, ['-e', `
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    process.getuid = undefined;
+    require(${JSON.stringify(START)});
+  `], { encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /WSL 2/);
+});
+
 for (const absentGui of [false, true]) {
 test(`start.js verifies a healthy detached server when ${absentGui ? 'the GUI domain is absent (launchctl 112)' : 'the job is absent'}`, async () => {
   const port = await freePort();
@@ -93,7 +113,7 @@ process.on('SIGTERM', () => { server.close(() => process.exit(0)); });
   const launchctl = path.join(mirror, 'launchctl');
   fs.writeFileSync(launchctl, '#!/bin/sh\necho "Could not find domain for user gui" >&2\nexit 112\n', { mode: 0o755 });
   const res = spawnSync(process.execPath, [start], { env: { ...detachedEnv,
-    CK_LAUNCHCTL: absentGui ? launchctl : absentJob, AGENT_DASHBOARD_PORT: String(port) }, timeout: 5000 });
+    CK_LAUNCHCTL: absentGui ? launchctl : process.platform === 'linux' ? undefined : absentJob, AGENT_DASHBOARD_PORT: String(port) }, timeout: 5000 });
   try {
     assert.equal(res.status, 0, 'start.js exits 0 only after /live responds');
     assert.equal(await listening(port), true, 'detached fixture server should be listening');
