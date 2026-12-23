@@ -63,9 +63,7 @@ test('slow needs-you pane captures never block the server, and cards still carry
   }
 });
 
-// Codex review repro: one pane answers at once, another takes 1.4 s (screenAsync allows 1.5 s). The warm-up
-// must hand its results to the build; a TTL-based cache would let the fast one expire and be re-captured
-// synchronously by the build.
+// Cross the 1.2 s cache lifetime with room for launchd timer coalescing before the 1.5 s pane timeout.
 test('a warm-up with mixed capture latency is consumed by the build without re-capturing', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-pending-mixed-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }));
@@ -73,7 +71,7 @@ test('a warm-up with mixed capture latency is consumed by the build without re-c
   const log = path.join(dir, 'captures');
   const stub = path.join(dir, 'tmux-stub');
   fs.writeFileSync(stub, `#!/bin/sh\nif [ "$1" = list-sessions ]; then printf 'ck-fast\\nck-slow\\n'; exit 0; fi\n` +
-    `case "$*" in *capture-pane*ck-slow*) echo slow >> '${log}'; sleep 1.4; cat '${pane}';; *capture-pane*) echo fast >> '${log}'; cat '${pane}';; esac\nexit 0\n`, { mode: 0o755 });
+    `case "$*" in *capture-pane*ck-slow*) echo slow >> '${log}'; sleep 1.28; cat '${pane}';; *capture-pane*) echo fast >> '${log}'; cat '${pane}';; esac\nexit 0\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'chats.json'), JSON.stringify(['ck-fast', 'ck-slow'].map(name => ({ name, provider: 'claude', cwd: os.homedir(), model: 'opus', effort: 'medium' }))));
   fs.mkdirSync(path.join(dir, 'sessions'));
   for (const chatName of ['ck-fast', 'ck-slow']) fs.writeFileSync(path.join(dir, 'sessions', chatName + '.json'), JSON.stringify({
@@ -94,6 +92,7 @@ test('a warm-up with mixed capture latency is consumed by the build without re-c
     const before = captures().length;
     const cards = (await (await fetch(`${base}/api/sessions`)).json()).filter(row => row.chatName);
     assert.deepEqual(captures().slice(before).sort(), ['fast', 'slow'], 'one capture per waiting chat');
+    assert.ok(Date.now() - fs.statSync(log).mtimeMs >= 1200, 'the fast capture crossed the cache lifetime');
     assert.deepEqual(cards.map(card => card.pending?.kind), ['permission', 'permission']);
   } finally {
     await stopServer(server);
