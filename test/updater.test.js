@@ -268,6 +268,7 @@ new Updater({ stateDir: ${JSON.stringify(f.stateDir)}, auto: false,
   const failed = await restarted.check();
   assert.equal(failed.status, 'failed');
   assert.equal(failed.exitCode, 23);
+  assert.equal(failed.supervisorPid, null, 'a completed child cannot be blocked by its exiting supervisor');
   assert.equal(failed.lastUpdate.status, 'failed');
   assert.equal(failed.lastUpdate.exitCode, 23);
   assert.match(fs.readFileSync(log, 'utf8'), /deploy stdout\ndeploy stderr/);
@@ -460,4 +461,21 @@ test('scheduled check retries a failed deployment once only on the clean matchin
   assert.deepEqual(launches,[f.repo]);
   assert.equal((await u.applyUpdate()).status,'started');
   assert.deepEqual(launches,[f.repo,f.repo]);
+});
+
+test('only a newer verified installation clears the matching deployment failure after a restart', async t => {
+  const f = fixture(t, { 'rev-parse HEAD':'new', 'rev-parse origin/main':'new', 'rev-list --count HEAD..origin/main':'0' });
+  const u = new Updater({ ...f, auto:false, spawnDeploy: () => assert.fail('already recovered') });
+  const receipt = path.join(f.stateDir, '.verified-commit');
+  writeStateFile(u.file, {status:'failed',lastUpdate:{status:'failed',from:'old',to:'new',at:20000}});
+  assert.equal((await u.check()).status,'failed');
+  fs.writeFileSync(receipt, 'old');
+  assert.equal((await u.check()).status,'failed');
+  fs.writeFileSync(receipt, 'new');
+  fs.utimesSync(receipt, 1, 1);
+  assert.equal((await u.check()).status,'failed');
+  fs.writeFileSync(receipt, 'new\n');
+  const recovered = await u.check({auto:true});
+  assert.equal(recovered.status,undefined);
+  assert.equal(recovered.lastUpdate.status,'ok');
 });

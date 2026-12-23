@@ -195,6 +195,7 @@ echo "Backup: $BACKUP"
 
 print_config_drift
 
+DEPLOY_HEAD="$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null || true)"
 echo "Syncing whitelisted source files..."
 for f in $WHITELIST; do
   if [ ! -f "$(source_file "$f")" ]; then
@@ -362,6 +363,12 @@ if [ "$VERIFY_OK" -ne 1 ]; then
   exit 1
 fi
 
+# A restart alone does not prove that a manual recovery installed the failed commit.
+if [ -n "$DEPLOY_HEAD" ] && [ "$DEPLOY_HEAD" = "$(git -C "$REPO" rev-parse --verify HEAD 2>/dev/null)" ] &&
+    git -C "$REPO" diff --quiet HEAD -- src bin files.whitelist; then
+  printf '%s\n' "$DEPLOY_HEAD" > "$MIRROR/.verified-commit.tmp"
+  mv "$MIRROR/.verified-commit.tmp" "$MIRROR/.verified-commit"
+fi
 prune_backups
 SERVER_SUM="$(shasum "$REPO/src/server.js" | awk '{print $1}')"
 echo "✅ Deploy complete. live pid: $LIVE_PID, src/server.js shasum: $SERVER_SUM"

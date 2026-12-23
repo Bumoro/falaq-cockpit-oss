@@ -103,7 +103,7 @@ function superviseDeploy(repo, stateDir, startedAt) {
     if (String(prior.updateStartedAt) !== startedAt) return;
     const failed = exitCode !== 0;
     const result = {
-      updateStartedAt: prior.updateStartedAt, deployPending: false, exitCode,
+      updateStartedAt: prior.updateStartedAt, deployPending: false, supervisorPid: null, exitCode,
       ...(failed ? {
         status: 'failed', error: sanitizeText(error && (error.code || error.message) || signal || `deploy.sh exited ${exitCode}`),
         lastUpdate: { status: 'failed', from: prior.from, to: prior.to, at: prior.updateStartedAt, exitCode },
@@ -232,6 +232,18 @@ class Updater {
     return prior.lastUpdate;
   }
 
+  _manualRecovery(failure, current) {
+    if (this.bootAt <= failure.at || failure.to !== current) return failure;
+    const receipt = path.join(this.stateDir, '.verified-commit');
+    try {
+      const at = fs.statSync(receipt).mtimeMs;
+      if (at > failure.at && fs.readFileSync(receipt, 'utf8').trim() === current) {
+        return { status: 'ok', from: failure.from, to: current, at };
+      }
+    } catch (_) {} // Earlier installations have no verification receipt.
+    return failure;
+  }
+
   check({ auto = this.auto } = {}) {
     return this._serialize(async () => {
       const repo = this._repo();
@@ -242,15 +254,17 @@ class Updater {
         delete prior.error;
         delete prior.blocked;
         const decision = decideUpdate(inspected);
-        const lastUpdate = this._reconcile(prior, inspected.current);
+        let lastUpdate = this._reconcile(prior, inspected.current);
         const stillStarted = prior.status === 'started' && lastUpdate === prior.lastUpdate;
-        const newlyFailed = prior.status === 'started' && !stillStarted && lastUpdate && lastUpdate.status === 'failed';
-        const superseded = !stillStarted && lastUpdate?.status === 'failed' && lastUpdate.to &&
-          lastUpdate.to !== inspected.current && inspected.current === inspected.latest;
+        if (!stillStarted && lastUpdate?.status === 'failed') {
+          if (lastUpdate.to !== inspected.current && inspected.current === inspected.latest) lastUpdate = undefined;
+          else lastUpdate = this._manualRecovery(lastUpdate, inspected.current);
+        }
+        const failed = !stillStarted && lastUpdate?.status === 'failed';
         const state = this._write({
-          ...(!superseded && (stillStarted || prior.status === 'failed' || newlyFailed) ? prior : {}),
-          ...(!superseded && newlyFailed ? { status: 'failed', deployPending: false, exitCode: lastUpdate.exitCode ?? null } : {}),
-          ...(!superseded && lastUpdate ? { lastUpdate } : {}),
+          ...(stillStarted || failed ? prior : {}),
+          ...(failed ? { status: 'failed', deployPending: false, exitCode: lastUpdate.exitCode ?? null } : {}),
+          ...(lastUpdate ? { lastUpdate } : {}),
           checkedAt: this.now(),
           behind: decision.behind,
           aheadOrDiverged: decision.aheadOrDiverged,
@@ -262,7 +276,7 @@ class Updater {
           ...(decision.blocked ? { blocked: decision.blocked } : {}),
         });
         // A retry deploys HEAD to itself. Don't loop if that restart also fails.
-        const retry = lastUpdate?.status === 'failed' && lastUpdate.from !== lastUpdate.to &&
+        const retry = failed && lastUpdate.from !== lastUpdate.to &&
           lastUpdate.to === inspected.current && inspected.current === inspected.latest && !decision.dirty;
         return auto && !stillStarted && (decision.canApply || retry) ? this._applyUpdate(repo) : state;
       } catch (e) {
