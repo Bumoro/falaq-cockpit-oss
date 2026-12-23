@@ -571,7 +571,7 @@ async function prepareInput(name, actor, queue) {
   // An idle pane with ambiguous composer boundaries still has an unresolved
   // draft. Preserve the draft refusal before readiness can hide that reason;
   // real dialogs, running hooks, and unsupported providers keep their errors.
-  if (conflict?.error === 'busy' && first.state === 'idle' && !first.hookChanged &&
+  if (conflict?.error === 'busy' && first.provider !== 'agy' && first.state === 'idle' && !first.hookChanged &&
       first.pending.kind === 'none' && !segment(first.pane, first.provider || 'claude').composer &&
       chatsMod.inputDraft(first.pane, first.provider)) {
     const draft = { error: 'draft present' };
@@ -685,8 +685,10 @@ async function chatInputAction(name, body, actor) {
       }
       if (body.queue === true || body.forceAppend === true) return actionResult(400, { error: 'queue and forceAppend are not allowed for automation' });
     }
+    if (body.mode === 'paste' && (chat?.mediated || chat?.provider === 'agy')) {
+      return actionResult(400, { error: 'paste mode is only available for Claude and Codex chats' });
+    }
     if (chat && chat.mediated) {
-      if (body.mode === 'paste') return actionResult(400, { error: 'paste mode is only available for Claude and Codex chats' });
       if (actor.deadline != null && !(Date.now() <= actor.deadline)) return actionResult(409, { error: 'request expired' });
       const generation = ollamaChat.send(name, chat.model, body.text || '');
       Promise.resolve(generation).catch(() => {}); // failure is persisted as an honest assistant turn
@@ -721,7 +723,7 @@ async function chatInputAction(name, body, actor) {
     // goes away and /wrap is allowed again.
     // A local command is no turn: an undelivered first message keeps its recovery card.
     if (!command && String(body.text || '').trim()) { try { chatsMod.clearPromptState(name); } catch (e) {} }
-    if (!command) return actionResult(200, { ok: true });
+    if (!command && chat?.provider !== 'agy') return actionResult(200, { ok: true });
     return actionResult(200, { ok: true, queued: false, ...(panel ? { panel: panelFor(actor, panel) } : {}) });
   } catch (e) {
     // A panel left open looks like a draft or a dialog to the input checks; tell the UI what it is.
