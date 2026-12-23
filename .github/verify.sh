@@ -13,6 +13,7 @@ export CKV_CODEX="$tools/node_modules/.bin/codex"
 "$CKV_CODEX" --version
 chmod +x .claude/skills/verify-cockpit/scripts/ckv
 fail=0
+bash run-tests.sh '--test-name-pattern=warm-up.with.mixed.capture.latency' test/server-pending-async.test.js || fail=1
 CK_NODE_PATH="$tools/missing" CK_SETTINGS_FILE="$tools/unused" CK_MIRROR_DIR="$tools/unused" CK_REPO="$tools/unused" AGENT_DASHBOARD_PORT=1 bash run-tests.sh test/install-hooks.test.js || fail=1
 python3 .github/retry.py || fail=1
 python3 .github/probe.py 35 || fail=1
