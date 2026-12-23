@@ -571,7 +571,7 @@ async function prepareInput(name, actor, queue) {
   // An idle pane with ambiguous composer boundaries still has an unresolved
   // draft. Preserve the draft refusal before readiness can hide that reason;
   // real dialogs, running hooks, and unsupported providers keep their errors.
-  if (conflict?.error === 'busy' && first.state === 'idle' && !first.hookChanged &&
+  if (conflict?.error === 'busy' && first.provider !== 'agy' && first.state === 'idle' && !first.hookChanged &&
       first.pending.kind === 'none' && !segment(first.pane, first.provider || 'claude').composer &&
       chatsMod.inputDraft(first.pane, first.provider)) {
     const draft = { error: 'draft present' };

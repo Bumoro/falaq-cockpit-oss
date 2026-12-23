@@ -77,17 +77,22 @@ const agyHints = new Map([
 ]);
 
 // AGY has no Claude session hooks. Typing replaces its shortcuts hint with blank space.
-function agyDraft(pane) {
+function agyComposer(pane) {
   const rows = plain(pane).trimEnd().split('\n');
-  const footer = /^(\? for shortcuts)? {2,}([\w-]+)(?: · [\w][\w().+ -]{0,80}(?: · [\w-]+)?)?$/.exec(rows.pop());
+  const footer = /^(\? for shortcuts|esc to cancel)? {2,}([\w-]+)(?: · [\w][\w().+ -]{0,80}(?: · [\w-]+)?)?$/.exec(rows.pop());
   const rule = rows.pop();
   if (!footer || !agyHints.has(footer[2]) || !/^─{3,}$/.test(rule)) return null;
   const top = rows.lastIndexOf(rule);
   if (top < 0 || !/^>(?: |$)/.test(rows[top + 1]) || rows.slice(top + 2).some(row => !/^  /.test(row))) return null;
-  if (rows.slice(Math.max(0, top - 2), top).some(row => /^\s*[\u2801-\u28ff]\s+/.test(row))) return null;
+  if (footer[1] === 'esc to cancel' ||
+      rows.slice(Math.max(0, top - 4), top).some(row => /^\s*[\u2801-\u28ff]\s+/.test(row))) return { draft: null };
   const draft = rows.slice(top + 1).map(row => row.slice(2)).join('\n');
-  if (!footer[1]) return draft.trim() || null;
-  return !draft || draft === agyHints.get(footer[2]) ? '' : null;
+  if (!footer[1]) return { draft: draft.trim() || null };
+  return !draft || draft === agyHints.get(footer[2]) ? { draft: '' } : null;
+}
+
+function agyDraft(pane) {
+  return agyComposer(pane)?.draft ?? null;
 }
 
 function segment(pane, provider = 'claude') {
@@ -161,7 +166,7 @@ function segment(pane, provider = 'claude') {
   const above = result.composer ? rows.slice(0, top) : incomplete >= 0 ? rows.slice(0, incomplete) : rows;
   // Live-REPL evidence must not depend on parsing an unambiguous composer.
   // Startup menus above it are transcript, including during incomplete redraws.
-  result.replLive = provider === 'agy' ? agyDraft(pane) !== null
+  result.replLive = provider === 'agy' ? agyComposer(pane) !== null
     : provider === 'codex' ? visible.some(codexModelFooter)
     : provider === 'claude' && (!!result.composer || incomplete >= 0 || visible.slice(-3).some(row => MODE_ROW.test(row)));
   result.dialog = provider === 'codex' && result.replLive ? null

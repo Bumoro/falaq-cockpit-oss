@@ -11,6 +11,7 @@ test('AGY separates transcript menus from active dialogs and running turns', () 
     pending: parsePrompt(segment(pane, 'agy').dialog?.rows.join('\n') || ''), ...extra,
   });
   assert.equal(check(menu).error, 'approval pending');
+  assert.equal(check(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'agy-1.5.28-repl.txt'), 'utf8')), null);
   for (const [mode, hint] of [
     ['plan · Gemini Neon · high', 'Plan mode: research & plan only (shift+tab to cycle)'],
     ['accept-edits', 'Accept-edits mode: file edits auto-approved (shift+tab to cycle)'],
@@ -18,6 +19,7 @@ test('AGY separates transcript menus from active dialogs and running turns', () 
   ]) {
     const pane = menu + '\n──────\n>' + (hint && ' ' + hint) + '\n──────\n? for shortcuts    ' + mode;
     assert.equal(check(pane), null);
+    assert.equal(check(pane.replace('? for shortcuts', 'esc to cancel')).error, 'busy');
     assert.equal(check(pane, { settling: true }).error, 'busy');
     assert.equal(check(pane, { actor: { scope: 'hermes' } }).error, 'busy');
     assert.equal(check(pane, { state: 'running' }).error, 'busy');
@@ -25,6 +27,7 @@ test('AGY separates transcript menus from active dialogs and running turns', () 
   const typed = '──────\n> next\n──────\n    auto · Gemini Neon · high';
   assert.equal(check(typed, { expectedDraft: 'next' }), null);
   assert.equal(check('⡿ Generating...\n└ Tip: toggle modes\n' + typed, { expectedDraft: 'next' }).error, 'busy');
+  assert.equal(check(menu + '\n⡿ Generating...\n└ Tip: toggle\n  modes\n\n' + typed, { expectedDraft: 'next' }).error, 'busy');
   assert.equal(check(typed.replace('next', '[Pasted text #1 3988 chars]'), { expectedDraft: 'x'.repeat(3988) }).error, 'busy');
 });
 
