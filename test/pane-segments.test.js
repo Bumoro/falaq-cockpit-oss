@@ -147,6 +147,36 @@ test('Claude unnumbered trust requires its frame, question, option pair, cursor 
   assert.equal(hasDialogStructure(quoted), false);
 });
 
+test('Claude folder trust requires the complete startup dialog and a single known selection', () => {
+  const { startupDialogAction } = require('../chats');
+  const { parsePrompt } = require('../prompt-reader');
+  const frame = [
+    '────────────────────────', ' Trust this folder?', ' /work/my project',
+    ' Files here can run code without asking. \x1b]8;;https://example.test\x1b\\Learn more\x1b]8;;\x1b\\',
+    ' \x1b[36m❯\x1b[0m No, exit', '   Yes, I trust this folder', ' enter to confirm · esc to cancel',
+  ];
+  const no = frame.join('\n');
+  const yes = no.replace(' \x1b[36m❯\x1b[0m No, exit\n   Yes', '   No, exit\n ❯ Yes');
+  const action = pane => startupDialogAction(segment(pane, 'claude').dialog?.rows.join('\n'), 'dev', 'claude');
+  assert.equal(action(no), 'trust-down');
+  assert.equal(action(yes), 'trust-enter');
+  assert.equal(parsePrompt(yes).kind, 'none');
+  for (const provider of [undefined, 'codex', 'agy', 'unknown']) {
+    assert.equal(startupDialogAction(yes, 'dev', provider), null);
+  }
+  for (const pane of [
+    ...frame.map((_, i) => frame.filter((_, j) => i !== j).join('\n')),
+    yes.replace('❯ Yes', '  Yes'), yes.replace('No, exit', '❯ No, exit'),
+    yes.replace('❯ Yes', '> Yes'), yes.replace('No, exit', 'No, decline'),
+    yes.replace('/work/my project', 'other project'), yes.replace('Learn more', 'Allow all'),
+    'Update available\n' + yes, 'Hooks need review\n' + yes, yes + '\n❯ 1. Yes, allow all edits',
+    'Trust this folder?\n› 1. Trust and continue\n  2. Quit\nenter continue · esc quit',
+  ]) {
+    assert.equal(action(pane), null, pane);
+    assert.equal(startupDialogAction(pane, 'dev', 'claude'), null, pane);
+  }
+});
+
 test('incomplete composer redraws do not turn numbered drafts into dialogs', () => {
   for (const text of texts) {
     const pane = '────────\n❯ ' + text;

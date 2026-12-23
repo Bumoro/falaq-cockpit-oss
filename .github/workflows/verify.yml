@@ -26,7 +26,7 @@ jobs:
           $env:CK_REPO_ROOT = (Get-Location).Path
           node -e "require('fs').cpSync('test','src/test',{recursive:true})"
           Set-Location src
-          node --test --test-concurrency=1 --test-name-pattern "Codex recognizes|Codex queue hint|missing checkout|successful fetch clears|scheduled check retries|disabled check" test/input-policy.test.js test/ck-more.test.js test/updater.test.js
+          node --test --test-concurrency=1 --test-name-pattern "AGY separates|Claude folder trust|Codex recognizes|Codex queue hint|missing checkout|successful fetch clears|scheduled check retries|disabled check" test/input-policy.test.js test/pane-segments.test.js test/ck-more.test.js test/updater.test.js
   windows:
     runs-on: windows-2025
     timeout-minutes: 25
