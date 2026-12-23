@@ -78,7 +78,7 @@ const agyHints = new Map([
 
 // AGY has no Claude session hooks. Typing replaces its shortcuts hint with blank space.
 function agyComposer(pane) {
-  const rows = plain(pane).trimEnd().split('\n');
+  const rows = plain(pane).trimEnd().split(/\r?\n/);
   const footer = /^(\? for shortcuts|esc to cancel)? {2,}([\w-]+)(?: · [\w][\w().+ -]{0,80}(?: · [\w-]+)?)?$/.exec(rows.pop());
   const rule = rows.pop();
   if (!footer || !agyHints.has(footer[2]) || !/^─{3,}$/.test(rule)) return null;

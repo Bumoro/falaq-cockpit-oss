@@ -11,7 +11,9 @@ test('AGY separates transcript menus from active dialogs and running turns', () 
     pending: parsePrompt(segment(pane, 'agy').dialog?.rows.join('\n') || ''), ...extra,
   });
   assert.equal(check(menu).error, 'approval pending');
-  assert.equal(check(require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'agy-1.5.28-repl.txt'), 'utf8')), null);
+  const fixture = require('node:path').join(__dirname, 'fixtures', 'agy-1.5.28-repl.txt');
+  const capture = require('node:fs').readFileSync(fixture, 'utf8');
+  for (const newline of ['\n', '\r\n']) assert.equal(check(capture.replace(/\r?\n/g, newline)), null);
   for (const [mode, hint] of [
     ['plan · Gemini Neon · high', 'Plan mode: research & plan only (shift+tab to cycle)'],
     ['accept-edits', 'Accept-edits mode: file edits auto-approved (shift+tab to cycle)'],
