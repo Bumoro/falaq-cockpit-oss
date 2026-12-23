@@ -1,0 +1,38 @@
+name: Verify Linux and Windows
+on:
+  push:
+    branches: [verify/cockpit-platforms-1223]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y tmux zsh
+      - run: bash .github/verify.sh
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Vampire/setup-wsl@887f39deb6c0976365e546926fe66f41b77d65ff
+        with:
+          distribution: Debian-13
+          wsl-version: 2
+          use-cache: false
+          additional-packages: nodejs git tmux zsh python3 procps curl perl
+      - run: wsl -l -v
+      - shell: wsl-bash {0}
+        run: |
+          set -eu
+          grep -i 'wsl2' /proc/version
+          useradd -m -s /bin/bash cockpit
+          tar --exclude=.git -cf - . | runuser -u cockpit -- tar -xf - -C /home/cockpit
+          runuser -u cockpit -- bash -c 'cd "$HOME"; chmod +x run-tests.sh bin/ck; bash .github/verify.sh'
