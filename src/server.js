@@ -718,7 +718,7 @@ async function chatInputAction(name, body, actor) {
     let panel = null;
     if (command) panel = await chatsMod.sendCommand(name, line, { beforeEnter, provider: 'claude', settle: () => settleAfterCommand(name) });
     else if (body.mode === 'paste') chatsMod.pasteInput(name, body.text || '', { forceAppend: actor.scope === 'ui' && body.forceAppend === true, beforeEnter });
-    else chatsMod.sendInput(name, body.text || '', { beforeEnter, provider: chat?.provider, queued: inputActor === 'ui' && body.queue === true });
+    else await chatsMod.sendInput(name, body.text || '', { beforeEnter, provider: chat?.provider, queued: inputActor === 'ui' && body.queue === true });
     // Manual input IS the recovery for a lost first prompt: clear the markers so the badge
     // goes away and /wrap is allowed again.
     // A local command is no turn: an undelivered first message keeps its recovery card.
