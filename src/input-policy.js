@@ -66,6 +66,34 @@ function screenState(pane) {
   return [...parts.status, ...parts.footer].map(stripVTControlCharacters).some(row => /esc to interrupt|^\s*(?:[✢✳✶✻✽⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏] \S[^…]*|· \S+)…/.test(row)) ? 'running' : '';
 }
 
+// Codex indents wrapped rows and replaces big pastes with a character count.
+// Only compare a fresh paste into a verified empty composer, never an append.
+function codexDraftMatches(text, value) {
+  if (!text || !value) return false;
+  if (text === value.trim()) return true;
+  if (/^\[Pasted Content \d+ chars\]$/.test(text)) {
+    const length = Array.from(value).length;
+    return length > 1000 && text === '[Pasted Content ' + length + ' chars]';
+  }
+  const expected = value.trim();
+  let offset = 0;
+  for (const row of text.split('\n')) {
+    for (const part of row.trim().match(/[^ \t]+|[ \t]+/g) || []) {
+      if (/^[ \t]/.test(part)) {
+        const start = offset;
+        while (expected[offset] === ' ' || expected[offset] === '\t') offset++;
+        const gap = expected.slice(start, offset);
+        if (gap !== part && !gap.includes('\t')) return false;
+      } else {
+        if (!expected.startsWith(part, offset)) return false;
+        offset += part.length;
+      }
+    }
+    while (offset < expected.length && /\s/.test(expected[offset])) offset++;
+  }
+  return offset === expected.length;
+}
+
 // Codex has an unboxed composer, a model footer below it, and
 // a live activity row immediately above it. Composer prose is never status.
 function codexIdleFooter(pane, parts = segment(pane, 'codex'), expectedDraft = '') {
@@ -74,7 +102,7 @@ function codexIdleFooter(pane, parts = segment(pane, 'codex'), expectedDraft = '
   // composer can leave only the right-aligned warning counter on that row.
   // Every footer row must match the allowlist; unknown suffixes fail closed.
   const footer = parts.footer.map(stripVTControlCharacters);
-  const owned = expectedDraft && parts.composer.text === expectedDraft && !parts.status.length;
+  const owned = codexDraftMatches(parts.composer.text, expectedDraft);
   if (footer.length < 1 || footer.length > 2 || !codexModelFooter(footer[0]) ||
       (footer.length === 2 && !codexShortcutFooter(footer[1]) && !(owned && codexQueueFooter(footer[1])))) return false;
   const status = parts.status.map(stripVTControlCharacters);
@@ -111,4 +139,4 @@ function checkInput({ actor, queue, expectedDraft, pending, state, pane, provide
   }
   return null;
 }
-module.exports = { idleFooter, screenState, codexIdleFooter, checkInput };
+module.exports = { idleFooter, screenState, codexIdleFooter, codexDraftMatches, checkInput };

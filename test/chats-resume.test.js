@@ -5,6 +5,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
+// The production settle timer is unref'd. Node 20/22 can exit before its callback in isolation.
+test.beforeEach(t => {
+  const deadline = setTimeout(() => assert.fail('chat did not settle'), 90000);
+  t.after(() => clearTimeout(deadline));
+});
+
 const SID = '0f2c1a4e-7b3d-4c55-9a10-1234567890ab';
 
 function freshEnv(records, { alive = [] } = {}) {
@@ -137,17 +143,19 @@ if [ "$1" = "paste-buffer" ]; then printf 'pasted-text '; cat "${log}.buffer"; p
 test('chat shells drop stale launchd state and bound descendant processes', { skip: !['darwin', 'linux'].includes(process.platform) }, async t => {
   const { chats, dir, stub } = freshEnv([{ name: 'ck-old', transcriptPath: 'SID' }]);
   t.after(() => { delete process.env.CK_TEST_CMD; fs.rmSync(dir, { recursive: true, force: true }); });
-  process.env.CK_TEST_CMD = 'printf "%s " "${CK_LAUNCHD-unset}"; ulimit -Su';
+  process.env.CK_TEST_CMD = 'printf "%s " "${CK_LAUNCHD-unset}"; /bin/bash -c "ulimit -Su"';
   fs.writeFileSync(stub, fs.readFileSync(stub, 'utf8').replace('echo "$@"', `if [ "$1" = new-session ]; then
     CK_LAUNCHD=1 ${process.platform === 'darwin' ? '/bin/zsh -f' : '/bin/bash'} -c "\${!#}" >> "${dir}/limits"
+    CK_LAUNCHD=1 /bin/sh -c "\${!#}" >> "${dir}/limits"
+    if [ -x /bin/dash ]; then CK_LAUNCHD=1 /bin/dash -c "\${!#}" >> "${dir}/limits"; fi
     CK_LAUNCHD=1 /bin/bash -c "ulimit -Su 1024; \${!#}" >> "${dir}/limits"
   fi`));
   await new Promise((resolve, reject) => chats.resumeChat('ck-old', e => e ? reject(e) : resolve()));
   await new Promise((resolve, reject) => chats.createChat({ title: 'bounded', cwd: os.homedir(), profile: 'dev', model: 'haiku', effort: 'low' }, e => e ? reject(e) : resolve()));
   const inherited = require('child_process').execFileSync('/bin/bash', ['-c', 'ulimit -Su'], { encoding: 'utf8' }).trim();
   const expected = 'unset ' + (inherited === 'unlimited' ? 1536 : Math.min(Number(inherited), 1536));
-  assert.deepEqual(fs.readFileSync(path.join(dir, 'limits'), 'utf8').trim().split('\n'),
-    [expected, 'unset 1024', expected, 'unset 1024']);
+  const limits = [expected, expected, ...(fs.existsSync('/bin/dash') ? [expected] : []), 'unset 1024'];
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'limits'), 'utf8').trim().split('\n'), [...limits, ...limits]);
 });
 
 test('Cockpit create and resume scrub shell environment at launch without granting rg eligibility', async t => {

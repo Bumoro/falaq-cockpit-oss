@@ -479,3 +479,27 @@ test('Codex queue hint is safe only after our exact paste on an idle rollout', (
   assert.equal(checkInput({...pasted, pane:pane.replace('──────', '• Working (esc to interrupt)\n──────')}).error, 'busy');
   assert.equal(checkInput({...pasted, pending:{kind:'permission'}}).error, 'approval pending');
 });
+
+test('Codex recognizes its own rendered paste after a finished answer, for UI and authorized automation', () => {
+  const check = (expectedDraft, rendered, actor, status = '• OK') => checkInput({
+    actor, provider: 'codex', state: 'idle', pending: { kind: 'none' }, expectedDraft,
+    pane: [status, '', '──────', '› ' + rendered, '──────', '  GPT-6-Astra medium · ~/work', '  tab to queue message'].join('\n'),
+  });
+  for (const actor of ['ui', {scope:'peer'}, {scope:'hermes'}]) {
+    assert.equal(check('one two', 'one\n  two', actor), null);
+    assert.equal(check('one\ntwo', 'one\n  two', actor), null);
+    assert.equal(check('x'.repeat(1596), '[Pasted Content 1596 chars]', actor), null);
+    assert.equal(check('x'.repeat(1596), '[Pasted Content 1595 chars]', actor).error, 'busy');
+    assert.equal(check('onetwo', 'one\n  two', actor), null);
+    assert.equal(check('see https://aaaabbbb now', 'see\n  https://aaaa\n  bbbb now', actor), null);
+    for (const gap of [' ', '    ', '\t']) {
+      assert.equal(check('a\tb\nc', 'a' + gap + 'b\n  c', actor), null);
+    }
+    assert.equal(check('a b', 'a    b', actor).error, 'busy');
+    assert.equal(check('a\tb', 'ab', actor).error, 'busy');
+    assert.equal(check('foo bar', 'foobar', actor).error, 'busy');
+    assert.equal(check('one two', 'one\n  other', actor).error, 'busy');
+    assert.equal(check('one two', 'one two', actor, '• Working (3s • esc to interrupt)').error, 'busy');
+    assert.equal(check(undefined, 'one two', actor).error, 'busy');
+  }
+});

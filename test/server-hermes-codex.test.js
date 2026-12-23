@@ -135,7 +135,11 @@ test('Codex peer dev request stays gated, preserves alias and owner, and launche
 
  error(await a.call('cockpit_say',{chat:full,text:'not mine'},a.other.token),/own|started/);
  for(const action of ['approve','resume','wrap'])error(await a.call('cockpit_'+action,{chat:full,...(action==='approve'?{promptId:'a'.repeat(16),choice:'1',basis:'autonomous'}:{})}),/unsupported for codex chats|approvals are not supported for codex chats/);
+ const queuedDraft=text=>['• OK','','──────','› '+text,'──────','  GPT-6-Astra medium · ~/work','  tab to queue message'].join('\n');
+ fs.writeFileSync(path.join(b.dir,'post-paste'),queuedDraft('continue'));
  assert.equal(ok(await a.call('cockpit_say',{chat:full,text:'continue'})).status,'sent');
+ fs.unlinkSync(path.join(b.dir,'post-paste'));
+ fs.writeFileSync(path.join(b.dir,'panes',chat.name),IDLE);
  fs.appendFileSync(rolloutFile,JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'task_started',turn_id:'busy-turn'}})+'\n');
  error(await a.call('cockpit_say',{chat:full,text:'too early'}),/busy/);
  fs.appendFileSync(rolloutFile,JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type:'task_complete',turn_id:'busy-turn'}})+'\n');
@@ -158,6 +162,7 @@ test('Codex peer dev request stays gated, preserves alias and owner, and launche
  fs.appendFileSync(uiRollout,['task_started','task_complete'].map(type=>JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type,turn_id:'ui-ready'}})).join('\n')+'\n');
  // A paired user's federation sends can reach both UI and Hermes Codex chats.
  // Destructive peer actions and Hermes actor ownership retain their existing walls.
+ fs.writeFileSync(path.join(b.dir,'post-paste'),queuedDraft('From paired phone'));
  for(const target of [uiChat,chat]) {
   // The rollout directory index refreshes every two seconds; a new UI launch
   // conservatively reports busy until its completed fixture turn is indexed.

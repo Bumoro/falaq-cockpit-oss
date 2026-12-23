@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 
+// The production settle timer is unref'd. Node 20/22 can exit before its callback in isolation.
+test.beforeEach(t => {
+  const deadline = setTimeout(() => assert.fail('chat did not settle'), 90000);
+  t.after(() => clearTimeout(deadline));
+});
+
 const prompt = 'Reply with exactly OK';
 const ready = '  >_ OpenAI Codex (v0.162.1)\n\n› \x1b[2mAsk Codex to do anything\x1b[0m\n\n  gpt-6-astra medium · /tmp/codex-test\n';
 const pasted = ready.replace('\x1b[2mAsk Codex to do anything\x1b[0m', prompt);
@@ -12,7 +18,7 @@ const pasted = ready.replace('\x1b[2mAsk Codex to do anything\x1b[0m', prompt);
 const working = pasted.replace('\n\n› ', '\n\n• Working (esc to interrupt)\n\n› ');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture, queued = false } = {}) {
+function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture, queued = false, message = prompt, rendered = message } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-codex-first-enter-'));
   const env = {
     COCKPIT_DIR: dir,
@@ -23,7 +29,7 @@ function harness(t, { acceptAfterMs, activityOnCapture = 0, firstCapture, queued
   };
   const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   fs.mkdirSync(env.CK_CODEX_DIR);
-  fs.writeFileSync(path.join(dir, 'options.json'), JSON.stringify({ acceptAfterMs, activityOnCapture, firstCapture, ready, pasted, working, queued }));
+  fs.writeFileSync(path.join(dir, 'options.json'), JSON.stringify({ acceptAfterMs, activityOnCapture, firstCapture, ready, pasted: pasted.replace(prompt, rendered), working, queued }));
   fs.writeFileSync(env.CK_TMUX_BIN, `#!${process.execPath}
 const fs = require('node:fs');
 const dir = __dirname;
@@ -73,7 +79,7 @@ process.stdout.write(output);
   });
   const result = new Promise((resolve, reject) => chats.createChat({
     title: 'Codex first Enter', cwd: os.homedir(), provider: 'codex', profile: 'dev',
-    model: 'gpt-6-astra', effort: 'medium', prompt, createdBy: { scope: 'hermes' },
+    model: 'gpt-6-astra', effort: 'medium', prompt: message, createdBy: { scope: 'hermes' },
   }, (error, chat) => error ? reject(error) : resolve(chat)));
   return { result, chats, state: () => JSON.parse(fs.readFileSync(path.join(dir, 'state.json'), 'utf8')) };
 }
@@ -182,3 +188,18 @@ test('Codex startup queue hint with the untouched first draft retries Enter with
   assert.equal(h.state().calls.filter(args => args[0] === 'paste-buffer').length, 1);
   assert.ok(h.chats.loadChatsStrict().find(c => c.name === chat.name).firstPromptSentAt);
 });
+
+for (const [label, message, rendered] of [
+  ['multiline', 'first\nsecond', 'first\n  second'],
+  ['large', 'x'.repeat(1596), '[Pasted Content 1596 chars]'],
+  ['tabbed', 'fix\tbug', 'fix bug'],
+]) {
+  test('Codex submits a ' + label + ' first prompt during startup once', async t => {
+    const h = harness(t, { acceptAfterMs: 0, message, rendered, queued: true });
+    const chat = await h.result;
+    for (let i = 0; i < 60 && h.chats.isSettling(chat.name); i++) await delay(200);
+    assert.equal(h.state().buffer, message.replace(/\t/g, ' '));
+    assert.equal(h.state().submissions, 1);
+    assert.equal(h.state().calls.filter(args => args[0] === 'paste-buffer').length, 1);
+  });
+}

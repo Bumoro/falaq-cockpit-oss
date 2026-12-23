@@ -91,8 +91,14 @@ globalThis.CkMore = (() => {
     let action = button('data-more="update-check"', 'Check now');
     if (disabled) { status = 'Update checks are turned off'; action = ''; }
     else if (u.status === 'started') { status = 'Updating…'; action = ''; }
-    else if (u.blocked || u.error) status = blocked[u.blocked] || 'Update check blocked';
-    else if (behind && !u.dirty && !u.aheadOrDiverged) {
+    else if (u.status === 'no-repo') status = blocked['no-repo'];
+    else if (u.dirty) status = blocked['dirty-tree'];
+    else if (u.aheadOrDiverged) status = blocked.diverged;
+    else if (u.status === 'failed' || u.lastUpdate?.status === 'failed') {
+      status = 'Installation failed';
+      action = button('data-more="update-apply"', 'Retry', ' primary');
+    } else if (u.blocked || u.error) status = blocked[u.blocked] || 'Update check blocked';
+    else if (behind) {
       status = 'A new version is available';
       action = button('data-more="update-apply"', 'Update now', ' primary');
     }
