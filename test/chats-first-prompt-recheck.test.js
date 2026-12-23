@@ -80,7 +80,10 @@ fi
   process.env.CK_CODEX_LAUNCH_ROOT = path.join(dir, 'launches');
   delete require.cache[require.resolve('../chats')];
   const chats = require('../chats');
+  // The production settle timer is unref'd, so an isolated Node test can exit mid-chat.
+  const deadline = setTimeout(() => assert.fail('chat did not settle'), 90000);
   t.after(async () => {
+    clearTimeout(deadline);
     for (const row of chats.loadChatsStrict()) chats.clearPromptState(row.name);
     // A cancelled recheck must finish its already scheduled sleep before another
     // test changes the environment or removes its state directory.
