@@ -14,6 +14,19 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y tmux zsh
       - run: bash .github/verify.sh
+  native-windows-logic:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $env:CK_REPO_ROOT = (Get-Location).Path
+          node -e "require('fs').cpSync('test','src/test',{recursive:true})"
+          Set-Location src
+          node --test --test-concurrency=1 --test-name-pattern "Codex recognizes|Codex queue hint|missing checkout|successful fetch clears|scheduled check retries|disabled check" test/input-policy.test.js test/ck-more.test.js test/updater.test.js
   windows:
     runs-on: windows-2025
     timeout-minutes: 25

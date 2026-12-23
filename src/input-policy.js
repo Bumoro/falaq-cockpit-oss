@@ -75,8 +75,15 @@ function codexDraftMatches(text, value) {
     const length = Array.from(value).length;
     return length > 1000 && text === '[Pasted Content ' + length + ' chars]';
   }
-  const lines = s => s.trim().replace(/[ \t]*\n[ \t]*/g, ' ');
-  return lines(text) === lines(value);
+  const expected = value.trim().replace(/\t/g, ' ');
+  let offset = 0;
+  for (const row of text.split('\n')) {
+    const visible = row.trim();
+    if (!expected.startsWith(visible, offset)) return false;
+    offset += visible.length;
+    while (offset < expected.length && /\s/.test(expected[offset])) offset++;
+  }
+  return offset === expected.length;
 }
 
 // Codex has an unboxed composer, a model footer below it, and

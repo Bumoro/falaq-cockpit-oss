@@ -445,7 +445,11 @@ test('scheduled check retries a failed deployment once only on the clean matchin
   await u.check({auto:true});
   f.values['status --porcelain'] = '';
   writeStateFile(u.file, {...failure, lastUpdate:{...failure.lastUpdate, to:'different'}});
-  await u.check({auto:true});
+  const healthy = await u.check({auto:true});
+  assert.equal(healthy.lastUpdate, undefined);
+  assert.equal(healthy.status, undefined);
+  assert.equal((await u.applyUpdate()).blocked, 'up-to-date');
+  assert.equal((await u.check()).lastUpdate, undefined);
   assert.deepEqual(launches, []);
   writeStateFile(u.file, failure);
   const started = await u.check({auto:true});

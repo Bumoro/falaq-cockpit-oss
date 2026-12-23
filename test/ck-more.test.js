@@ -104,6 +104,7 @@ test('missing checkout and failed deployments never look current', async () => {
   for (const [update, expected, retry] of [
     [{status:'no-repo'}, /No update checkout/, false],
     [{status:'failed', checkedAt:1, behind:0, lastUpdate:{status:'failed'}}, /failed/i, true],
+    [{status:'failed', behind:2, error:'deploy.sh exited 1', lastUpdate:{status:'failed'}}, /Installation failed/, true],
     [{status:'failed', checkedAt:1, dirty:true}, /Local changes/, false],
   ]) {
     const page = ckPage({ respond: url => url === '/api/update' ? update : local[url] || {} });

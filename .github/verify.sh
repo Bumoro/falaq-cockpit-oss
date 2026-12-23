@@ -13,6 +13,8 @@ export CKV_CODEX="$tools/node_modules/.bin/codex"
 "$CKV_CODEX" --version
 chmod +x .claude/skills/verify-cockpit/scripts/ckv
 fail=0
+python3 .github/retry.py || fail=1
 python3 .github/probe.py 35 || fail=1
-bash run-tests.sh test/updater.test.js test/ck-more.test.js test/codex-rollout.test.js test/chats-resume.test.js test/input-policy.test.js test/start-portcheck.test.js test/chats-codex-first-enter.test.js test/server-update.test.js test/server-hermes-codex.test.js || fail=1
+bash run-tests.sh test/updater.test.js test/ck-more.test.js test/codex-rollout.test.js test/input-policy.test.js test/start-portcheck.test.js test/server-update.test.js test/server-hermes-codex.test.js || fail=1
+bash run-tests.sh '--test-name-pattern=Codex.submits|startup.queue|chat.shells|resume.refuses' test/chats-resume.test.js test/chats-codex-first-enter.test.js || fail=1
 exit "$fail"

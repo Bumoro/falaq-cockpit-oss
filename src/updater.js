@@ -245,10 +245,12 @@ class Updater {
         const lastUpdate = this._reconcile(prior, inspected.current);
         const stillStarted = prior.status === 'started' && lastUpdate === prior.lastUpdate;
         const newlyFailed = prior.status === 'started' && !stillStarted && lastUpdate && lastUpdate.status === 'failed';
+        const superseded = !stillStarted && lastUpdate?.status === 'failed' && lastUpdate.to &&
+          lastUpdate.to !== inspected.current && inspected.current === inspected.latest;
         const state = this._write({
-          ...(stillStarted || prior.status === 'failed' || newlyFailed ? prior : {}),
-          ...(newlyFailed ? { status: 'failed', deployPending: false, exitCode: lastUpdate.exitCode ?? null } : {}),
-          ...(lastUpdate ? { lastUpdate } : {}),
+          ...(!superseded && (stillStarted || prior.status === 'failed' || newlyFailed) ? prior : {}),
+          ...(!superseded && newlyFailed ? { status: 'failed', deployPending: false, exitCode: lastUpdate.exitCode ?? null } : {}),
+          ...(!superseded && lastUpdate ? { lastUpdate } : {}),
           checkedAt: this.now(),
           behind: decision.behind,
           aheadOrDiverged: decision.aheadOrDiverged,

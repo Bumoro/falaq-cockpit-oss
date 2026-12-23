@@ -710,9 +710,8 @@ async function chatInputAction(name, body, actor) {
     // Automation preflight refuses an existing draft. After our paste, keep
     // the same answer binding and fresh dialog/footer checks before Enter.
     const live = () => { refuseWhileAnswering(name); if (actor.deadline != null && !(Date.now() <= actor.deadline)) throw Object.assign(new Error('request expired'), { status: 409, conflict: { error: 'request expired' } }); };
-    const check = expectedDraft => { live(); requireInputReady(name, inputActor, body.queue, recovery, expectedDraft); live(); };
-    check();
-    const beforeEnter = value => check(value);
+    const beforeEnter = expectedDraft => { live(); requireInputReady(name, inputActor, body.queue, recovery, expectedDraft); live(); };
+    beforeEnter();
     if (body.checkOnly === true) return actionResult(200, { ok: true });
     let panel = null;
     if (command) panel = await chatsMod.sendCommand(name, line, { beforeEnter, provider: 'claude', settle: () => settleAfterCommand(name) });
